@@ -27,8 +27,8 @@ Légende : `[x]` fait (date réelle du travail), `[ ]` à faire.
 - [ ] Jour 4 — non réalisé
 - [ ] Jour 5 — non réalisé
 - [ ] Jour 6 — non réalisé
-- [ ] Jour 7 — Corriger les erreurs Ruff et ajouter la CI GitHub Actions (lint + pytest avec PostgreSQL de service)
-- [ ] Jour 8 — ADR 0002 (PostgreSQL plutôt que SQLite) et ADR 0003 (baseline statistique avant IsolationForest)
+- [x] Jour 7 — Corriger les erreurs Ruff et ajouter la CI GitHub Actions (lint + pytest avec PostgreSQL de service) — jour 7 rattrapé le 27 nov. 2026 ; 14 erreurs Ruff corrigées, première exécution de la CI verte (run n° 1)
+- [x] Jour 8 — ADR 0002 (PostgreSQL plutôt que SQLite) et ADR 0003 (baseline statistique avant IsolationForest) — fait le 27 nov. 2026
 - [ ] Jour 9 — Diagramme d'architecture Mermaid dans `docs/architecture.md`
 - [ ] Jour 10 — CI : job dbt (`dbt build` sur le PostgreSQL de service)
 - [ ] Jour 11 — Test d'import du DAG Airflow (aucune erreur d'import, ordre des tâches)
