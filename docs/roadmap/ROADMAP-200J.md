@@ -1,0 +1,241 @@
+# Feuille de route 200 jours — portfolio Data Engineering
+
+Jour 1 = 2026-11-20, jour 200 = 2027-06-07 (fuseau Europe/Paris).
+Objectif : un portfolio Data Engineering crédible pour candidater à un master
+en école d'ingénieurs (data engineering, big data, IA).
+
+Règles : un jour = du vrai travail (2 à 4 commits logiques), une page
+`docs/wiki/` et une fiche `docs/apprendre/` par jour, données publiques ou
+synthétiques uniquement, aucune information d'entreprise, rien d'inventé
+(« à confirmer » en cas de doute). Les jours sont indicatifs : une tâche non
+terminée est reportée au jour suivant et notée ici.
+
+Légende : `[x]` fait (date réelle du travail), `[ ]` à faire.
+
+## Journal des écarts
+
+- Jours 1 à 6 (2026-11-20 au 2026-11-25) : aucun travail poussé, l'ancienne
+  tâche planifiée n'a jamais rien publié. Ces jours ne sont pas rattrapés
+  rétroactivement ; leur contenu est déjà réparti dans les jours suivants.
+- Jour 7 : rattrapé le 27 nov. 2026, en même temps que le jour 8.
+
+## Jours 1-25 — finir `factoryflow-data-platform`
+
+- [ ] Jour 1 — non réalisé (voir journal des écarts)
+- [ ] Jour 2 — non réalisé
+- [ ] Jour 3 — non réalisé
+- [ ] Jour 4 — non réalisé
+- [ ] Jour 5 — non réalisé
+- [ ] Jour 6 — non réalisé
+- [ ] Jour 7 — Corriger les erreurs Ruff et ajouter la CI GitHub Actions (lint + pytest avec PostgreSQL de service)
+- [ ] Jour 8 — ADR 0002 (PostgreSQL plutôt que SQLite) et ADR 0003 (baseline statistique avant IsolationForest)
+- [ ] Jour 9 — Diagramme d'architecture Mermaid dans `docs/architecture.md`
+- [ ] Jour 10 — CI : job dbt (`dbt build` sur le PostgreSQL de service)
+- [ ] Jour 11 — Test d'import du DAG Airflow (aucune erreur d'import, ordre des tâches)
+- [ ] Jour 12 — Dictionnaire de données (`docs/data-dictionary.md`) aligné sur les schémas dbt
+- [ ] Jour 13 — Phase 6 : squelette du tableau de bord Streamlit lisant uniquement les marts, avec test
+- [ ] Jour 14 — Data-Science-Project- : amélioration réelle (respecter ses règles, ne pas toucher `preparation-preuves` ni `etapes/`)
+- [ ] Jour 15 — Tableau de bord : fraîcheur, volumes, rejets
+- [ ] Jour 16 — Tableau de bord : taux de défauts, tendances, anomalies
+- [ ] Jour 17 — Workflow GitHub Actions qui publie `docs/wiki/` dans le wiki GitHub
+- [ ] Jour 18 — Qualité : tests de fraîcheur des sources dbt et contrats de colonnes
+- [ ] Jour 19 — Commande unique `make demo` (services + pipeline complet)
+- [ ] Jour 20 — Mesures reproductibles (durées, volumes, tests) dans `docs/results.md`
+- [ ] Jour 21 — Data-Science-Project- : amélioration réelle
+- [ ] Jour 22 — Couverture de tests (pytest-cov) en CI
+- [ ] Jour 23 — ADR 0004 (Airflow plutôt que cron) et ADR 0005 (Streamlit pour la démo)
+- [ ] Jour 24 — README de niveau recruteur (problème, architecture, une commande, résultats mesurés, limites)
+- [ ] Jour 25 — Bilan FactoryFlow, fiche d'entretien, mise à jour du backlog
+
+## Jours 26-55 — `lakehouse-spark-medallion` (PySpark, bronze/argent/or, Parquet, Delta)
+
+- [ ] Jour 26 — Créer le dépôt (README, licence, structure, Makefile)
+- [ ] Jour 27 — ADR : choix du jeu de données ouvert (data.gouv.fr ou INSEE), source et licence
+- [ ] Jour 28 — Script de téléchargement reproductible avec somme de contrôle
+- [ ] Jour 29 — Environnement PySpark en Docker et test de fumée
+- [ ] Jour 30 — Bronze : ingestion brute en Parquet, avec test
+- [ ] Jour 31 — Bronze : colonnes de traçabilité (date d'ingestion, fichier source)
+- [ ] Jour 32 — Argent : schéma typé et nettoyage
+- [ ] Jour 33 — Argent : dédoublonnage, avec test
+- [ ] Jour 34 — Argent : règles de qualité et quarantaine
+- [ ] Jour 35 — Data-Science-Project- : amélioration réelle
+- [ ] Jour 36 — Delta Lake : écriture de la couche argent en Delta
+- [ ] Jour 37 — Delta : MERGE incrémental, avec test
+- [ ] Jour 38 — Delta : historique et time travel, documentation
+- [ ] Jour 39 — Or : premiers agrégats métier
+- [ ] Jour 40 — Or : agrégats complémentaires et tests
+- [ ] Jour 41 — Partitionnement et documentation des choix
+- [ ] Jour 42 — Data-Science-Project- : amélioration réelle
+- [ ] Jour 43 — Benchmark CSV / Parquet / Delta (script)
+- [ ] Jour 44 — Benchmark : résultats mesurés et limites
+- [ ] Jour 45 — Tests PySpark avec fixtures
+- [ ] Jour 46 — CI GitHub Actions
+- [ ] Jour 47 — Diagramme d'architecture
+- [ ] Jour 48 — ADR Parquet contre Delta
+- [ ] Jour 49 — Data-Science-Project- : amélioration réelle
+- [ ] Jour 50 — Commande unique pour tout lancer
+- [ ] Jour 51 — Requête de démonstration sur la couche or (DuckDB)
+- [ ] Jour 52 — Publication du wiki
+- [ ] Jour 53 — README de niveau recruteur
+- [ ] Jour 54 — Limites, nettoyage
+- [ ] Jour 55 — Fiche d'entretien lakehouse
+
+## Jours 56-90 — `streaming-kafka-pipeline` (Kafka ou Redpanda, Spark Structured Streaming)
+
+- [ ] Jour 56 — Créer le dépôt et ADR Kafka contre Redpanda
+- [ ] Jour 57 — docker-compose du broker et test de fumée
+- [ ] Jour 58 — Schéma des événements (JSON Schema ou Avro, à décider par ADR)
+- [ ] Jour 59 — Producteur d'événements synthétiques, avec test
+- [ ] Jour 60 — Producteur : clés de partition et cadence réglable
+- [ ] Jour 61 — Consommateur Python simple, avec test
+- [ ] Jour 62 — Data-Science-Project- : amélioration réelle
+- [ ] Jour 63 — Spark Structured Streaming : lecture du topic
+- [ ] Jour 64 — Fenêtres temporelles et agrégats
+- [ ] Jour 65 — Watermark et données en retard
+- [ ] Jour 66 — Doublons : dédoublonnage par clé
+- [ ] Jour 67 — Écriture du résultat (Parquet ou base)
+- [ ] Jour 68 — Points de contrôle (checkpoints) et reprise après panne
+- [ ] Jour 69 — Data-Science-Project- : amélioration réelle
+- [ ] Jour 70 — Sémantique de livraison : ce qui est garanti et ce qui ne l'est pas
+- [ ] Jour 71 — File de lettres mortes pour les messages invalides
+- [ ] Jour 72 — Tests d'intégration avec le broker en conteneur
+- [ ] Jour 73 — Supervision : métriques de retard du consommateur
+- [ ] Jour 74 — Supervision : tableau de bord (Grafana ou équivalent, à décider)
+- [ ] Jour 75 — Test de charge simple et mesures
+- [ ] Jour 76 — Data-Science-Project- : amélioration réelle
+- [ ] Jour 77 — Injection de pannes (broker arrêté, message corrompu)
+- [ ] Jour 78 — CI GitHub Actions
+- [ ] Jour 79 — Diagramme d'architecture
+- [ ] Jour 80 — ADR fenêtres et watermark
+- [ ] Jour 81 — Commande unique pour tout lancer
+- [ ] Jour 82 — Résultats mesurés
+- [ ] Jour 83 — Data-Science-Project- : amélioration réelle
+- [ ] Jour 84 — Comparaison batch contre streaming, documentation
+- [ ] Jour 85 — Publication du wiki
+- [ ] Jour 86 — README de niveau recruteur
+- [ ] Jour 87 — Limites et pistes
+- [ ] Jour 88 — Nettoyage et vérification complète
+- [ ] Jour 89 — Fiche d'entretien streaming
+- [ ] Jour 90 — Data-Science-Project- : amélioration réelle
+
+## Jours 91-125 — `mlops-pipeline` (MLflow, FastAPI, dérive, CI)
+
+- [ ] Jour 91 — Créer le dépôt, choix du jeu de données public et licence
+- [ ] Jour 92 — Préparation des données reproductible
+- [ ] Jour 93 — Entraînement de référence, graine fixée, avec test
+- [ ] Jour 94 — Suivi des expériences avec MLflow
+- [ ] Jour 95 — Registre de modèles MLflow
+- [ ] Jour 96 — Évaluation : métriques et seuils d'acceptation
+- [ ] Jour 97 — Data-Science-Project- : amélioration réelle
+- [ ] Jour 98 — API FastAPI de prédiction
+- [ ] Jour 99 — Validation des entrées (Pydantic) et tests de l'API
+- [ ] Jour 100 — Conteneur Docker de l'API
+- [ ] Jour 101 — docker-compose : MLflow + API
+- [ ] Jour 102 — Journalisation des prédictions
+- [ ] Jour 103 — Détection de dérive des données
+- [ ] Jour 104 — Data-Science-Project- : amélioration réelle
+- [ ] Jour 105 — Rapport de dérive et seuil d'alerte
+- [ ] Jour 106 — Réentraînement déclenché, documentation
+- [ ] Jour 107 — CI : tests, lint, construction de l'image
+- [ ] Jour 108 — CI : entraînement court et contrôle de non-régression
+- [ ] Jour 109 — Diagramme d'architecture
+- [ ] Jour 110 — ADR choix de l'outil de suivi
+- [ ] Jour 111 — Data-Science-Project- : amélioration réelle
+- [ ] Jour 112 — Test de charge de l'API et mesures
+- [ ] Jour 113 — Fiche modèle (model card)
+- [ ] Jour 114 — Commande unique pour tout lancer
+- [ ] Jour 115 — Résultats mesurés
+- [ ] Jour 116 — Sécurité : pas de secret, dépendances épinglées
+- [ ] Jour 117 — Publication du wiki
+- [ ] Jour 118 — Data-Science-Project- : amélioration réelle
+- [ ] Jour 119 — README de niveau recruteur
+- [ ] Jour 120 — Limites
+- [ ] Jour 121 — Nettoyage et vérification complète
+- [ ] Jour 122 — Démo de bout en bout documentée
+- [ ] Jour 123 — Fiche d'entretien MLOps
+- [ ] Jour 124 — Tampon (reports éventuels)
+- [ ] Jour 125 — Data-Science-Project- : amélioration réelle
+
+## Jours 126-160 — `cloud-iac-data-platform` (Terraform, entrepôt, dbt, Airflow, observabilité, coût)
+
+- [ ] Jour 126 — Créer le dépôt et ADR BigQuery contre DuckDB/MotherDuck en local
+- [ ] Jour 127 — Terraform : structure, fournisseur, état local
+- [ ] Jour 128 — Terraform : ressources de stockage
+- [ ] Jour 129 — Terraform : entrepôt et jeux de données
+- [ ] Jour 130 — Terraform : comptes de service et droits minimaux
+- [ ] Jour 131 — Validation `terraform fmt` / `validate` en CI
+- [ ] Jour 132 — Data-Science-Project- : amélioration réelle
+- [ ] Jour 133 — Ingestion de données ouvertes vers l'entrepôt
+- [ ] Jour 134 — dbt : sources et staging
+- [ ] Jour 135 — dbt : modèles intermédiaires
+- [ ] Jour 136 — dbt : marts et tests
+- [ ] Jour 137 — dbt : modèles incrémentaux
+- [ ] Jour 138 — Airflow : DAG d'orchestration
+- [ ] Jour 139 — Data-Science-Project- : amélioration réelle
+- [ ] Jour 140 — Airflow : alertes en cas d'échec
+- [ ] Jour 141 — Observabilité : journaux structurés
+- [ ] Jour 142 — Observabilité : métriques de fraîcheur et de volume
+- [ ] Jour 143 — Coût : estimation et suivi (requêtes, stockage)
+- [ ] Jour 144 — Coût : optimisations (partitions, clustering)
+- [ ] Jour 145 — Environnements dev / prod avec Terraform
+- [ ] Jour 146 — Data-Science-Project- : amélioration réelle
+- [ ] Jour 147 — CI/CD : plan Terraform sur pull request
+- [ ] Jour 148 — CI/CD : dbt build en CI
+- [ ] Jour 149 — Sécurité : gestion des secrets documentée
+- [ ] Jour 150 — Diagramme d'architecture
+- [ ] Jour 151 — ADR infrastructure as code
+- [ ] Jour 152 — Commande unique pour tout lancer
+- [ ] Jour 153 — Data-Science-Project- : amélioration réelle
+- [ ] Jour 154 — Résultats mesurés (durées, coûts)
+- [ ] Jour 155 — Publication du wiki
+- [ ] Jour 156 — README de niveau recruteur
+- [ ] Jour 157 — Destruction propre de l'infrastructure documentée
+- [ ] Jour 158 — Limites
+- [ ] Jour 159 — Fiche d'entretien cloud et IaC
+- [ ] Jour 160 — Data-Science-Project- : amélioration réelle
+
+## Jours 161-185 — `rag-data-pipeline` (documents, découpage, embeddings, base vectorielle, évaluation)
+
+- [ ] Jour 161 — Créer le dépôt, choix d'un corpus public et licence
+- [ ] Jour 162 — Ingestion des documents, avec test
+- [ ] Jour 163 — Nettoyage et métadonnées
+- [ ] Jour 164 — Découpage (chunking) : stratégies et tests
+- [ ] Jour 165 — Embeddings : choix du modèle (ADR)
+- [ ] Jour 166 — Calcul des embeddings en lot
+- [ ] Jour 167 — Data-Science-Project- : amélioration réelle
+- [ ] Jour 168 — Base vectorielle locale
+- [ ] Jour 169 — Recherche par similarité et tests
+- [ ] Jour 170 — Recherche hybride (mots-clés + vecteurs)
+- [ ] Jour 171 — Génération de la réponse avec citations
+- [ ] Jour 172 — Jeu d'évaluation (questions et réponses attendues)
+- [ ] Jour 173 — Métriques d'évaluation de la recherche
+- [ ] Jour 174 — Data-Science-Project- : amélioration réelle
+- [ ] Jour 175 — Évaluation des réponses et limites
+- [ ] Jour 176 — Mise à jour incrémentale de l'index
+- [ ] Jour 177 — CI GitHub Actions
+- [ ] Jour 178 — Diagramme d'architecture
+- [ ] Jour 179 — Commande unique pour tout lancer
+- [ ] Jour 180 — Résultats mesurés
+- [ ] Jour 181 — Data-Science-Project- : amélioration réelle
+- [ ] Jour 182 — Publication du wiki
+- [ ] Jour 183 — README de niveau recruteur
+- [ ] Jour 184 — Limites et risques
+- [ ] Jour 185 — Fiche d'entretien RAG
+
+## Jours 186-200 — consolidation
+
+- [ ] Jour 186 — README de profil GitHub
+- [ ] Jour 187 — Étude de cas FactoryFlow
+- [ ] Jour 188 — Data-Science-Project- : amélioration réelle
+- [ ] Jour 189 — Étude de cas lakehouse
+- [ ] Jour 190 — Étude de cas streaming
+- [ ] Jour 191 — Étude de cas MLOps
+- [ ] Jour 192 — Étude de cas cloud et IaC
+- [ ] Jour 193 — Étude de cas RAG
+- [ ] Jour 194 — Nettoyage des dépôts (liens, badges, CI verte)
+- [ ] Jour 195 — Data-Science-Project- : amélioration réelle
+- [ ] Jour 196 — Glossaire data engineering
+- [ ] Jour 197 — Vérification complète de tous les liens et commandes
+- [ ] Jour 198 — Fiches d'entretien : relecture
+- [ ] Jour 199 — Bilan des 200 jours
+- [ ] Jour 200 — Clôture et mise à jour finale du profil
