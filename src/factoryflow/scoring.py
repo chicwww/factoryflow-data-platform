@@ -159,8 +159,16 @@ def upsert_anomaly_scores(
                     scored_at = now()
                 """,
                 (
-                    row.machine_day_key, row.machine_id, row.production_date, row.total_quantity,
-                    mean, stddev, z, is_baseline_anomaly, iso_score, is_iso_anomaly,
+                    row.machine_day_key,
+                    row.machine_id,
+                    row.production_date,
+                    row.total_quantity,
+                    mean,
+                    stddev,
+                    z,
+                    is_baseline_anomaly,
+                    iso_score,
+                    is_iso_anomaly,
                 ),
             )
             written += 1

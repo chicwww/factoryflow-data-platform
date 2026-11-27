@@ -14,8 +14,9 @@ stop: ## Stop local services
 test: ## Run the Python test suite
 	. .venv/bin/activate && pytest -v
 
-lint: ## Run Ruff static analysis
-	. .venv/bin/activate && ruff check src tests
+lint: ## Run Ruff static analysis and format check
+	. .venv/bin/activate && ruff check src tests scripts airflow
+	. .venv/bin/activate && ruff format --check src tests scripts airflow
 
 clean: ## Remove caches, virtual environment, and Docker volumes
 	rm -rf .venv .pytest_cache .ruff_cache

@@ -114,7 +114,15 @@ def ingest_machines(conn, rows, source_file, batch_id) -> IngestStats:
     for row in rows:
         if not row.get("machine_id") or not row.get("machine_name") or not row.get("install_date"):
             stats.quarantined += int(
-                _quarantine_row(conn, "machines", row, "missing required field", "machine_id", source_file, batch_id)
+                _quarantine_row(
+                    conn,
+                    "machines",
+                    row,
+                    "missing required field",
+                    "machine_id",
+                    source_file,
+                    batch_id,
+                )
             )
             continue
         with conn.cursor() as cur:
@@ -125,7 +133,14 @@ def ingest_machines(conn, rows, source_file, batch_id) -> IngestStats:
                 VALUES (%s, %s, %s, %s, %s, %s)
                 ON CONFLICT (machine_id) DO NOTHING
                 """,
-                (row["machine_id"], row["machine_name"], row["machine_type"], row["install_date"], source_file, batch_id),
+                (
+                    row["machine_id"],
+                    row["machine_name"],
+                    row["machine_type"],
+                    row["install_date"],
+                    source_file,
+                    batch_id,
+                ),
             )
             if cur.rowcount > 0:
                 stats.inserted += 1
@@ -161,7 +176,9 @@ def ingest_production_events(
 
         if reason:
             stats.quarantined += int(
-                _quarantine_row(conn, "production_events", row, reason, "event_id", source_file, batch_id)
+                _quarantine_row(
+                    conn, "production_events", row, reason, "event_id", source_file, batch_id
+                )
             )
             continue
 
@@ -175,8 +192,15 @@ def ingest_production_events(
                 ON CONFLICT (event_id) DO NOTHING
                 """,
                 (
-                    row["event_id"], row["machine_id"], ts, row["product_code"],
-                    quantity_value, row["unit"], row["shift"], source_file, batch_id,
+                    row["event_id"],
+                    row["machine_id"],
+                    ts,
+                    row["product_code"],
+                    quantity_value,
+                    row["unit"],
+                    row["shift"],
+                    source_file,
+                    batch_id,
                 ),
             )
             if cur.rowcount > 0:
@@ -199,7 +223,9 @@ def ingest_quality_checks(conn, rows, known_event_ids, source_file, batch_id) ->
 
         if reason:
             stats.quarantined += int(
-                _quarantine_row(conn, "quality_checks", row, reason, "check_id", source_file, batch_id)
+                _quarantine_row(
+                    conn, "quality_checks", row, reason, "check_id", source_file, batch_id
+                )
             )
             continue
 
@@ -213,8 +239,14 @@ def ingest_quality_checks(conn, rows, known_event_ids, source_file, batch_id) ->
                 ON CONFLICT (check_id) DO NOTHING
                 """,
                 (
-                    row["check_id"], row["production_event_id"], ts, row["result"],
-                    row.get("defect_type") or None, row.get("inspector_id") or None, source_file, batch_id,
+                    row["check_id"],
+                    row["production_event_id"],
+                    ts,
+                    row["result"],
+                    row.get("defect_type") or None,
+                    row.get("inspector_id") or None,
+                    source_file,
+                    batch_id,
                 ),
             )
             if cur.rowcount > 0:
@@ -238,7 +270,9 @@ def ingest_maintenance_events(conn, rows, known_machine_ids, source_file, batch_
 
         if reason:
             stats.quarantined += int(
-                _quarantine_row(conn, "maintenance_events", row, reason, "maintenance_id", source_file, batch_id)
+                _quarantine_row(
+                    conn, "maintenance_events", row, reason, "maintenance_id", source_file, batch_id
+                )
             )
             continue
 
@@ -252,8 +286,14 @@ def ingest_maintenance_events(conn, rows, known_machine_ids, source_file, batch_
                 ON CONFLICT (maintenance_id) DO NOTHING
                 """,
                 (
-                    row["maintenance_id"], row["machine_id"], start, end,
-                    row["maintenance_type"], row["technician_id"], source_file, batch_id,
+                    row["maintenance_id"],
+                    row["machine_id"],
+                    start,
+                    end,
+                    row["maintenance_type"],
+                    row["technician_id"],
+                    source_file,
+                    batch_id,
                 ),
             )
             if cur.rowcount > 0:
@@ -287,22 +327,37 @@ def ingest_dataset(conn, data_dir: Path, source_file: str) -> dict[str, dict]:
 
     known_machine_ids = _existing_ids(conn, "machines", "machine_id")
 
-    production_stats = ingest_production_events(conn, production_rows, known_machine_ids, source_file, batch_id)
+    production_stats = ingest_production_events(
+        conn, production_rows, known_machine_ids, source_file, batch_id
+    )
     conn.commit()
     results["production_events"] = production_stats.as_dict()
-    log_event("table_ingested", table="production_events", batch_id=batch_id, **production_stats.as_dict())
+    log_event(
+        "table_ingested", table="production_events", batch_id=batch_id, **production_stats.as_dict()
+    )
 
     known_event_ids = _existing_ids(conn, "production_events", "event_id")
 
-    quality_stats = ingest_quality_checks(conn, quality_rows, known_event_ids, source_file, batch_id)
+    quality_stats = ingest_quality_checks(
+        conn, quality_rows, known_event_ids, source_file, batch_id
+    )
     conn.commit()
     results["quality_checks"] = quality_stats.as_dict()
-    log_event("table_ingested", table="quality_checks", batch_id=batch_id, **quality_stats.as_dict())
+    log_event(
+        "table_ingested", table="quality_checks", batch_id=batch_id, **quality_stats.as_dict()
+    )
 
-    maintenance_stats = ingest_maintenance_events(conn, maintenance_rows, known_machine_ids, source_file, batch_id)
+    maintenance_stats = ingest_maintenance_events(
+        conn, maintenance_rows, known_machine_ids, source_file, batch_id
+    )
     conn.commit()
     results["maintenance_events"] = maintenance_stats.as_dict()
-    log_event("table_ingested", table="maintenance_events", batch_id=batch_id, **maintenance_stats.as_dict())
+    log_event(
+        "table_ingested",
+        table="maintenance_events",
+        batch_id=batch_id,
+        **maintenance_stats.as_dict(),
+    )
 
     log_event("ingest_batch_finished", batch_id=batch_id, source_file=source_file, results=results)
     return results

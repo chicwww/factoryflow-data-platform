@@ -67,7 +67,7 @@ def test_ingest_sample_dataset_quarantines_orphan_quality_checks(conn):
 def test_reingesting_same_file_is_idempotent(conn):
     tables = ["machines", "production_events", "quality_checks", "maintenance_events"]
 
-    first = ingest_dataset(conn, SAMPLE_DIR, source_file="data/sample")
+    ingest_dataset(conn, SAMPLE_DIR, source_file="data/sample")
     counts_after_first = {t: _count(conn, t) for t in tables}
     quarantine_after_first = _count(conn, "quarantine")
 
@@ -94,7 +94,9 @@ def test_inserted_rows_carry_traceability_columns(conn):
 def test_quarantined_rows_preserve_original_data_as_json(conn):
     ingest_dataset(conn, SAMPLE_DIR, source_file="data/sample")
     with conn.cursor() as cur:
-        cur.execute("SELECT raw_data FROM raw.quarantine WHERE table_name = 'production_events' LIMIT 1")
+        cur.execute(
+            "SELECT raw_data FROM raw.quarantine WHERE table_name = 'production_events' LIMIT 1"
+        )
         row = cur.fetchone()
     assert row is not None
     assert "event_id" in row[0]
