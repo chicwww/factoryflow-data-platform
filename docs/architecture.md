@@ -8,25 +8,89 @@ nulls, inconsistent units, invalid timestamps, and late arrivals. The platform
 must ingest, validate, transform, and expose reliable indicators, then flag
 anomalies — without ever presenting a model's output as ground truth.
 
-## Proposed architecture (batch, local-first)
+## Architecture (batch, local-first)
 
+The diagrams below are written in [Mermaid](https://mermaid.js.org/), which
+GitHub renders natively inside Markdown files
+([GitHub Docs, "Creating diagrams"](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams)).
+Syntax follows the official
+[flowchart reference](https://mermaid.js.org/syntax/flowchart.html)
+(checked on 2026-11-28); each diagram was rendered locally with
+`@mermaid-js/mermaid-cli` 11.16.0 to make sure it parses.
+
+Legend: solid boxes exist in the repository today; dashed boxes are planned
+and not built yet.
+
+### Data flow
+
+```mermaid
+flowchart LR
+    subgraph SRC["Sources (synthetic)"]
+        GEN["generator.py<br/>seeded synthetic batches"]
+        CSV[("CSV files<br/>data/sample, data/raw/&lt;ds&gt;")]
+    end
+
+    subgraph PG["PostgreSQL 16 (docker-compose)"]
+        subgraph RAW["schema raw"]
+            RT[("machines, production_events,<br/>quality_checks, maintenance_events")]
+            Q[("quarantine")]
+            AS[("anomaly_scores")]
+        end
+        subgraph DBT["dbt Core (dbt-postgres)"]
+            STG["staging (views)<br/>4 stg_ models"]
+            INT["intermediate (views)<br/>int_production_enriched<br/>int_daily_machine_summary"]
+            MART["marts (tables)<br/>mart_production_daily<br/>mart_quality_summary<br/>mart_machine_downtime"]
+        end
+    end
+
+    ING["ingest.py<br/>validation + ON CONFLICT DO NOTHING"]
+    SCORE["scoring.py<br/>z-score baseline + IsolationForest"]
+    DASH["Streamlit dashboard<br/>(Phase 6, planned)"]
+
+    GEN --> CSV --> ING
+    ING -->|valid rows| RT
+    ING -->|invalid rows + reason| Q
+    RT --> STG --> INT --> MART
+    MART -->|mart_production_daily| SCORE --> AS
+    MART -.-> DASH
+    AS -.-> DASH
+
+    classDef planned stroke-dasharray: 5 5
+    class DASH planned
 ```
-[Synthetic Generator] --> [Raw files, data/sample/]
-        |
-        v
-[Python Ingestion] --idempotent--> [PostgreSQL: raw schema + quarantine table]
-        |
-        v
-[dbt Core: staging -> intermediate -> marts] (dbt-postgres)
-        |
-        v
-[Quality rules + statistical baseline + IsolationForest] --> anomaly_scores
-        |
-        v
-[Streamlit dashboard] <-- marts (freshness, volumes, rejects, defect rate, trends)
-        |
-[Airflow] orchestrates generation/detection -> ingestion -> dbt run -> dbt test -> scoring -> publish
+
+Two design rules are visible in the diagram:
+
+- Invalid rows never reach the raw tables: they are routed to
+  `raw.quarantine` with a reason, so nothing is silently dropped.
+- Anomaly scores are written to their own table and never merged into the
+  marts: a model output is a candidate for review, not a business fact
+  (see [ADR 0003](decisions/0003-statistical-baseline-before-isolation-forest.md)).
+
+### Orchestration (Airflow DAG `factoryflow_pipeline`)
+
+Task order as declared in `airflow/dags/factoryflow_pipeline.py`
+(`@daily`, 2 retries, 15 min timeout per task):
+
+```mermaid
+flowchart LR
+    T1["generate_or_detect_file"] --> T2["ingest_to_postgres"]
+    T2 --> T3["dbt_run"] --> T4["dbt_test"]
+    T4 --> T5["score_anomalies"] --> T6["publish_results<br/>(placeholder)"]
+
+    classDef planned stroke-dasharray: 5 5
+    class T6 planned
 ```
+
+`publish_results` only logs a message for now; it will hand over to the
+dashboard in Phase 6.
+
+### Continuous integration
+
+Every push to `main` and every pull request runs
+`.github/workflows/ci.yml`: a `lint` job (Ruff) then a `tests` job that runs
+pytest against a PostgreSQL 16 service container. dbt is not yet built in CI
+(planned for day 10 of the roadmap).
 
 ## Key trade-offs
 
