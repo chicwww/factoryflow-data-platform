@@ -110,6 +110,90 @@ pytest against a PostgreSQL 16 service container. dbt is not yet built in CI
 - `maintenance_events` — maintenance interventions per machine
 - `anomaly_scores` — output of the anomaly detection layer, kept separate from marts used for reporting
 
+### Physical model (schema `raw`)
+
+Tables created by `src/factoryflow/schema.sql`, drawn with the Mermaid
+[entity relationship syntax](https://mermaid.js.org/syntax/entityRelationshipDiagram.html)
+(checked on 2026-11-28). `tests/test_architecture_doc.py` fails if a table or
+a column is added to the SQL schema without updating this diagram.
+
+```mermaid
+erDiagram
+    machines ||--o{ production_events : "produces"
+    production_events ||--o{ quality_checks : "is checked by"
+    machines ||--o{ maintenance_events : "is maintained by"
+    machines {
+        text machine_id PK
+        text machine_name
+        text machine_type
+        date install_date
+        timestamptz ingested_at
+        text source_file
+        text batch_id
+    }
+    production_events {
+        text event_id PK
+        text machine_id FK
+        timestamp event_timestamp
+        text product_code
+        integer quantity_produced
+        text unit
+        text shift
+        timestamptz ingested_at
+        text source_file
+        text batch_id
+    }
+    quality_checks {
+        text check_id PK
+        text production_event_id FK
+        timestamp check_timestamp
+        text result
+        text defect_type
+        text inspector_id
+        timestamptz ingested_at
+        text source_file
+        text batch_id
+    }
+    maintenance_events {
+        text maintenance_id PK
+        text machine_id FK
+        timestamp start_time
+        timestamp end_time
+        text maintenance_type
+        text technician_id
+        timestamptz ingested_at
+        text source_file
+        text batch_id
+    }
+    quarantine {
+        bigserial id PK
+        text table_name
+        text row_reference
+        text reason
+        jsonb raw_data
+        text source_file
+        text batch_id
+        timestamptz quarantined_at
+    }
+    anomaly_scores {
+        text machine_day_key PK
+        text machine_id
+        date production_date
+        integer total_quantity
+        double_precision baseline_mean
+        double_precision baseline_stddev
+        double_precision baseline_z_score
+        boolean is_baseline_anomaly
+        double_precision isolation_forest_score
+        boolean is_isolation_forest_anomaly
+        timestamptz scored_at
+    }
+```
+
+`quarantine` and `anomaly_scores` have no foreign key on purpose:
+`quarantine` stores rows that failed validation, so their references may be
+broken, and `anomaly_scores` is rebuilt from the marts at every scoring run.
+
 ## Known limitations (to be kept honest throughout)
 
 - This is a portfolio project: data is synthetic, and no claim of "production-ready" is made anywhere in this repository.
