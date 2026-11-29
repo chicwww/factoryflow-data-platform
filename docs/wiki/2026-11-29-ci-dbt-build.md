@@ -46,7 +46,9 @@ Jour 10 de la feuille de route (fait le 2026-11-29).
   attendu, couvert par le job `dbt`).
 - Résolution d'une installation neuve avec `pip install --dry-run` :
   `dbt-core 1.11.17`, `dbt-postgres 1.11.0`.
-- Résultat de la première exécution sur GitHub : voir la feuille de route.
+- Première exécution sur GitHub (run n° 5 du 2026-11-29, commit `9f60c7d`) :
+  les trois jobs `lint`, `tests` et `dbt` réussis ; dans le job `dbt`, le test
+  de scoring apparaît bien `PASSED` (et non ignoré).
 
 ## Limites
 
