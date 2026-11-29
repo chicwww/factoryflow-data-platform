@@ -4,6 +4,9 @@
 # https://docs.github.com/en/actions/tutorials/use-containerized-services/create-postgresql-service-containers
 # https://github.com/actions/checkout/releases (v7)
 # https://github.com/actions/setup-python/releases (v7)
+# dbt : options --project-dir et --profiles-dir vérifiées le 2026-11-29 :
+# https://docs.getdbt.com/docs/local/profiles.yml
+# https://docs.getdbt.com/reference/dbt-commands
 name: CI
 
 on:
@@ -57,3 +60,41 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: pytest -v
+
+  # Chaîne complète sur une base vierge : ingestion de l'échantillon, puis
+  # dbt build (modèles et tests de données dans l'ordre du graphe), puis le
+  # test de scoring qui a besoin des marts (ignoré dans le job tests).
+  dbt:
+    runs-on: ubuntu-latest
+    needs: lint
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: factoryflow
+          POSTGRES_PASSWORD: change_me_locally
+          POSTGRES_DB: factoryflow_test
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+    env:
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: factoryflow
+      POSTGRES_PASSWORD: change_me_locally
+      POSTGRES_DB: factoryflow_test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python scripts/ingest_sample_data.py
+      - run: dbt debug --project-dir dbt --profiles-dir dbt
+      - run: dbt build --project-dir dbt --profiles-dir dbt
+      - run: pytest -v tests/test_scoring.py::test_score_anomalies_writes_rows_when_marts_exist

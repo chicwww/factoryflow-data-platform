@@ -1,4 +1,4 @@
-.PHONY: setup start stop test lint clean
+.PHONY: setup start stop test lint dbt-build clean
 
 setup: ## Install Python dependencies in a local virtual environment
 	python3 -m venv .venv
@@ -17,6 +17,10 @@ test: ## Run the Python test suite
 lint: ## Run Ruff static analysis and format check
 	. .venv/bin/activate && ruff check src tests scripts airflow
 	. .venv/bin/activate && ruff format --check src tests scripts airflow
+
+dbt-build: ## Load the sample data, then build and test every dbt model (same steps as CI)
+	. .venv/bin/activate && python scripts/ingest_sample_data.py
+	. .venv/bin/activate && dbt build --project-dir dbt --profiles-dir dbt
 
 clean: ## Remove caches, virtual environment, and Docker volumes
 	rm -rf .venv .pytest_cache .ruff_cache
