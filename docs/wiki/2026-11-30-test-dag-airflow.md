@@ -65,8 +65,10 @@ Python 3.13, Airflow 3.4.0 installé avec
   `airflow/2026-02-03`, toutes datées du 2026-02-03 (hors horodatages en 1900
   injectés volontairement).
 - Le job CI tourne en Python 3.12 avec `constraints-3.12.txt` (fichier
-  vérifié accessible). Résultat de la première exécution sur GitHub : voir la
-  feuille de route.
+  vérifié accessible). Première exécution sur GitHub (run n° 7 du
+  2026-11-30, commit `b3c5ebc`) : les quatre jobs `lint`, `tests`, `dbt` et
+  `airflow` réussis ; dans le job `airflow`, les 5 tests apparaissent
+  `PASSED` (aucun ignoré).
 
 ## Limites
 

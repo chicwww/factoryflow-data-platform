@@ -31,7 +31,7 @@ Légende : `[x]` fait (date réelle du travail), `[ ]` à faire.
 - [x] Jour 8 — ADR 0002 (PostgreSQL plutôt que SQLite) et ADR 0003 (baseline statistique avant IsolationForest) — fait le 27 nov. 2026
 - [x] Jour 9 — Diagramme d'architecture Mermaid dans `docs/architecture.md` — fait le 28 nov. 2026 ; flux de données, DAG Airflow et diagramme entité-relation du schéma `raw`, avec un test qui le compare à `schema.sql`
 - [x] Jour 10 — CI : job dbt (`dbt build` sur le PostgreSQL de service) — fait le 29 nov. 2026 ; 57 nœuds dbt réussis, test de scoring sur les marts enfin exécuté en CI (run n° 5 vert), dbt-core épinglé en 1.11.17 car pip installait une bêta
-- [ ] Jour 11 — Test d'import du DAG Airflow (aucune erreur d'import, ordre des tâches)
+- [x] Jour 11 — Test d'import du DAG Airflow (aucune erreur d'import, ordre des tâches) — fait le 30 nov. 2026 ; DAG migré aux imports d'Airflow 3 (3.4.0), 5 tests de chargement, job CI `airflow` (run n° 7 vert, 4 jobs) ; bogue réel corrigé : les lots générés étaient toujours datés du 2026-01-01 ; exécution complète `airflow dags test` réussie en local
 - [ ] Jour 12 — Dictionnaire de données (`docs/data-dictionary.md`) aligné sur les schémas dbt
 - [ ] Jour 13 — Phase 6 : squelette du tableau de bord Streamlit lisant uniquement les marts, avec test
 - [ ] Jour 14 — Data-Science-Project- : amélioration réelle (respecter ses règles, ne pas toucher `preparation-preuves` ni `etapes/`)
