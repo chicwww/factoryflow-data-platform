@@ -1,0 +1,13 @@
+# Dépendances pour charger et tester le DAG Airflow (job CI « airflow »).
+# Airflow s'installe avec le fichier de contraintes officiel, sinon pip peut
+# résoudre des versions de dépendances jamais testées ensemble :
+#   pip install -r requirements-airflow.txt \
+#     --constraint https://raw.githubusercontent.com/apache/airflow/constraints-3.4.0/constraints-3.12.txt
+# Commande et motif d'URL vérifiés le 2026-11-30 :
+# https://airflow.apache.org/docs/stable/installation/installing-from-pypi.html
+# Volontairement séparé de requirements.txt : le fichier de contraintes
+# d'Airflow épingle d'autres versions de psycopg2-binary et scikit-learn que
+# le projet, et pip refuse les deux ensemble. Le DAG n'importe le code du
+# projet qu'à l'exécution des tâches, donc ces paquets ne sont pas utiles ici.
+apache-airflow==3.4.0
+pytest==8.3.4

@@ -7,6 +7,10 @@ Status note (kept honest on purpose): score_anomalies now runs the real
 Phase 5 scoring (see src/factoryflow/scoring.py) and writes to
 raw.anomaly_scores. publish_results is still a placeholder until Phase 6
 (dashboard) lands.
+
+Requires Airflow 3 (imports from airflow.sdk and the standard provider, the
+paths recommended since Airflow 3.0; the old airflow.operators.* paths only
+work through a deprecation shim). Version tested: see requirements-airflow.txt.
 """
 
 from __future__ import annotations
@@ -17,9 +21,9 @@ import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from airflow.models import DAG
-from airflow.operators.bash import BashOperator
-from airflow.operators.python import PythonOperator
+from airflow.providers.standard.operators.bash import BashOperator
+from airflow.providers.standard.operators.python import PythonOperator
+from airflow.sdk import DAG
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))

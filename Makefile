@@ -1,4 +1,4 @@
-.PHONY: setup start stop test lint dbt-build clean
+.PHONY: setup start stop test lint dbt-build airflow-test clean
 
 setup: ## Install Python dependencies in a local virtual environment
 	python3 -m venv .venv
@@ -22,6 +22,15 @@ dbt-build: ## Load the sample data, then build and test every dbt model (same st
 	. .venv/bin/activate && python scripts/ingest_sample_data.py
 	. .venv/bin/activate && dbt build --project-dir dbt --profiles-dir dbt
 
+PYTHON_MINOR := $(shell python3 -c 'import sys; print(f"{sys.version_info[0]}.{sys.version_info[1]}")')
+AIRFLOW_CONSTRAINTS = https://raw.githubusercontent.com/apache/airflow/constraints-3.4.0/constraints-$(PYTHON_MINOR).txt
+
+airflow-test: ## Install Airflow 3.4.0 in .venv-airflow and run the DAG loading tests (same as CI)
+	python3 -m venv .venv-airflow
+	. .venv-airflow/bin/activate && pip install -r requirements-airflow.txt --constraint $(AIRFLOW_CONSTRAINTS)
+	. .venv-airflow/bin/activate && python airflow/dags/factoryflow_pipeline.py
+	. .venv-airflow/bin/activate && pytest -v tests/test_airflow_dag.py
+
 clean: ## Remove caches, virtual environment, and Docker volumes
-	rm -rf .venv .pytest_cache .ruff_cache
+	rm -rf .venv .venv-airflow .pytest_cache .ruff_cache
 	docker compose down -v
