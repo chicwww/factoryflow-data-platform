@@ -6,6 +6,8 @@ requirements-airflow.txt avec le fichier de contraintes officiel.
 
 from __future__ import annotations
 
+import csv
+import importlib.util
 import warnings
 from datetime import timedelta
 from pathlib import Path
@@ -61,3 +63,26 @@ def test_schedule_and_resilience_settings(dagbag):
         assert task.retries == 2
         assert task.retry_delay == timedelta(minutes=5)
         assert task.execution_timeout == timedelta(minutes=15)
+
+
+def _load_dag_module():
+    spec = importlib.util.spec_from_file_location("ff_dag", DAG_FOLDER / f"{DAG_ID}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_generated_batch_is_dated_with_the_run_date(tmp_path, monkeypatch):
+    """Chaque exécution doit produire des événements datés du jour {{ ds }}.
+
+    Le générateur vieillit volontairement environ 3 % des horodatages en
+    l'an 1900 (défaut de qualité simulé) : ils sont exclus de la vérification.
+    """
+    module = _load_dag_module()
+    monkeypatch.setattr(module, "PROJECT_ROOT", tmp_path)
+
+    data_dir = module.generate_or_detect_file(ds="2026-02-03")
+
+    with open(Path(data_dir) / "production_events.csv", newline="") as f:
+        dates = {row["timestamp"][:10] for row in csv.DictReader(f)}
+    assert {d for d in dates if not d.startswith("1900")} == {"2026-02-03"}

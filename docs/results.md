@@ -84,6 +84,10 @@ Two real bugs found and fixed here:
 2. The Phase 4 DAG never passed the actual run date to the generator, so
    every simulated day collapsed onto the same production_date. Fixed by
    passing start_date explicitly in generate_or_detect_file.
+   Correction (2026-11-30): this fix was described here but was not in the
+   committed DAG; every run still produced events dated 2026-01-01. It is
+   now in airflow/dags/factoryflow_pipeline.py, covered by
+   tests/test_airflow_dag.py::test_generated_batch_is_dated_with_the_run_date.
 
 Limitations (also documented next to the code in scoring.py):
 - Anomaly scores are illustrative signals for human review, kept in a
@@ -92,3 +96,21 @@ Limitations (also documented next to the code in scoring.py):
   days per machine.
 - IsolationForest's contamination estimate is not validated against real
   incidents.
+
+## Airflow 3.4.0 — DAG loading test and end-to-end run (2026-11-30)
+
+Environment: Python 3.13, Airflow 3.4.0 installed with the official
+constraints file, local PostgreSQL 16 (database `factoryflow_test`),
+SQLite Airflow metadata database (`airflow db migrate`).
+
+- `pytest tests/test_airflow_dag.py`: 5/5 passed (no import error, no
+  deprecation warning, six-task linear chain, retries and timeouts, run date
+  applied to the generated batch).
+- `airflow dags test factoryflow_pipeline 2026-02-03`: state=success, run
+  duration 21.3 s; dbt run PASS=9, dbt test PASS=48.
+- `raw.production_events` for `airflow/2026-02-03`: 98 rows, all valid
+  timestamps on 2026-02-03 (before the fix, a batch was always dated
+  2026-01-01).
+- Full suite without Airflow (`pytest`): 26 passed, 2 skipped (the Airflow
+  test file and the scoring test that needs the marts).
+

@@ -61,6 +61,7 @@ def generate_or_detect_file(ds: str, **_context) -> str:
         days=1,
         n_machines=5,
         events_per_day_per_machine=20,
+        start_date=datetime.strptime(ds, "%Y-%m-%d"),
         id_prefix=f"{ds}-",
     )
     write_dataset_to_csv(dataset, data_dir)
