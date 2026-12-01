@@ -43,7 +43,10 @@ documentation, phase by phase.
 - `maintenance_events`
 - `anomaly_scores`
 
-See [`docs/architecture.md`](docs/architecture.md) for details.
+See [`docs/architecture.md`](docs/architecture.md) for details, and
+[`docs/data-dictionary.md`](docs/data-dictionary.md) for every column of the
+dbt sources and models (type and meaning), generated from the dbt artifacts
+with `make data-dictionary` and checked in CI.
 
 ## Installation
 

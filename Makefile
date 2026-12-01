@@ -1,4 +1,4 @@
-.PHONY: setup start stop test lint dbt-build airflow-test clean
+.PHONY: setup start stop test lint dbt-build data-dictionary airflow-test clean
 
 setup: ## Install Python dependencies in a local virtual environment
 	python3 -m venv .venv
@@ -21,6 +21,10 @@ lint: ## Run Ruff static analysis and format check
 dbt-build: ## Load the sample data, then build and test every dbt model (same steps as CI)
 	. .venv/bin/activate && python scripts/ingest_sample_data.py
 	. .venv/bin/activate && dbt build --project-dir dbt --profiles-dir dbt
+
+data-dictionary: ## Regenerate docs/data-dictionary.md from the dbt artifacts (run dbt-build first)
+	. .venv/bin/activate && dbt docs generate --project-dir dbt --profiles-dir dbt
+	. .venv/bin/activate && python scripts/build_data_dictionary.py
 
 PYTHON_MINOR := $(shell python3 -c 'import sys; print(f"{sys.version_info[0]}.{sys.version_info[1]}")')
 AIRFLOW_CONSTRAINTS = https://raw.githubusercontent.com/apache/airflow/constraints-3.4.0/constraints-$(PYTHON_MINOR).txt
