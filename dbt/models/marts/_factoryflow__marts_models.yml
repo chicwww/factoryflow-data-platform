@@ -9,27 +9,71 @@ models:
       the same thing.
     columns:
       - name: production_day_id
+        description: Surrogate key (machine_id + production_date).
         tests:
           - unique
           - not_null
       - name: machine_id
+        description: Machine the day belongs to.
         tests:
           - not_null
+      - name: machine_type
+        description: Machine family.
+      - name: production_date
+        description: Calendar day.
+      - name: event_count
+        description: Number of production events that day.
+      - name: total_quantity
+        description: Sum of quantity_produced; mixes units and kg when unit_inconsistency_count > 0.
+      - name: checked_count
+        description: Number of events that have a quality check.
+      - name: fail_count
+        description: Number of events whose quality check failed.
+      - name: defect_rate
+        description: fail_count / checked_count rounded to 4 decimals; null when checked_count is 0.
+      - name: unit_inconsistency_count
+        description: Number of events logged in kg instead of units.
 
   - name: mart_quality_summary
     description: One row per product code, aggregating pass/fail counts and defect rate.
     columns:
       - name: product_code
+        description: Code of the product.
         tests:
           - unique
           - not_null
+      - name: total_checks
+        description: Number of production events of this product that have a quality check.
+      - name: pass_count
+        description: Number of passed checks.
+      - name: fail_count
+        description: Number of failed checks.
       - name: defect_rate
         description: Null when total_checks is 0 — never silently treated as 0.
+      - name: defect_dimension_count
+        description: Failed checks with defect_type dimension.
+      - name: defect_surface_finish_count
+        description: Failed checks with defect_type surface_finish.
+      - name: defect_assembly_count
+        description: Failed checks with defect_type assembly.
+      - name: defect_material_count
+        description: Failed checks with defect_type material.
 
   - name: mart_machine_downtime
     description: One row per machine, aggregating maintenance event count and total downtime hours.
     columns:
       - name: machine_id
+        description: Natural key for a machine.
         tests:
           - unique
           - not_null
+      - name: machine_name
+        description: Human-readable machine name.
+      - name: machine_type
+        description: Machine family.
+      - name: maintenance_event_count
+        description: Number of maintenance interventions; 0 for a machine never serviced.
+      - name: total_downtime_hours
+        description: Sum of duration_hours over all interventions; 0 for a machine never serviced.
+      - name: last_maintenance_end
+        description: End time of the latest intervention; null for a machine never serviced.

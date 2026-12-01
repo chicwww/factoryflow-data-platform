@@ -10,9 +10,34 @@ models:
       fact isn't silently lost.
     columns:
       - name: event_id
+        description: Natural key for a production event.
         tests:
           - unique
           - not_null
+      - name: machine_id
+        description: Machine that reported the event.
+      - name: machine_type
+        description: Machine family, joined from stg_machines.
+      - name: production_date
+        description: Calendar day of the event.
+      - name: product_code
+        description: Code of the product made.
+      - name: quantity_produced
+        description: Quantity produced, in the unit given by the unit column.
+      - name: unit
+        description: Unit as logged upstream (units or kg).
+      - name: has_unit_inconsistency
+        description: True when unit is not 'units'.
+      - name: shift
+        description: Work shift (morning, afternoon or night).
+      - name: check_id
+        description: Most recent quality check for the event; null when the event was never checked.
+      - name: quality_result
+        description: Result of that check (pass or fail); null when the event was never checked.
+      - name: defect_type
+        description: Defect category of that check; null when no defect was recorded.
+      - name: has_duplicate_quality_checks
+        description: True when the event had more than one quality check upstream.
 
   - name: int_daily_machine_summary
     description: One row per machine per day, aggregating volume, quality checks, and unit inconsistencies.
@@ -23,8 +48,22 @@ models:
           - unique
           - not_null
       - name: machine_id
+        description: Machine the day belongs to.
         tests:
           - not_null
+      - name: machine_type
+        description: Machine family.
+      - name: production_date
+        description: Calendar day.
+      - name: event_count
+        description: Number of production events that day.
       - name: total_quantity
+        description: Sum of quantity_produced, mixing units and kg when unit_inconsistency_count > 0.
         tests:
           - not_null
+      - name: checked_count
+        description: Number of events that have a quality check.
+      - name: fail_count
+        description: Number of events whose quality check failed.
+      - name: unit_inconsistency_count
+        description: Number of events logged in kg instead of units.
