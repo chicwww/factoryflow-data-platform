@@ -45,7 +45,7 @@ flowchart LR
 
     ING["ingest.py<br/>validation + ON CONFLICT DO NOTHING"]
     SCORE["scoring.py<br/>z-score baseline + IsolationForest"]
-    DASH["Streamlit dashboard<br/>(Phase 6, planned)"]
+    DASH["Streamlit dashboard<br/>dashboard/app.py (skeleton, marts only)"]
 
     GEN --> CSV --> ING
     ING -->|valid rows| RT
@@ -82,8 +82,11 @@ flowchart LR
     class T6 planned
 ```
 
-`publish_results` only logs a message for now; it will hand over to the
-dashboard in Phase 6.
+`publish_results` only logs a message for now. The dashboard
+(`dashboard/app.py`, skeleton since 2026-12-02) reads the three marts only,
+through the allow-list in `src/factoryflow/dashboard_data.py`. The dotted
+link from `raw.anomaly_scores` is still planned: the scores must first be
+exposed through a dbt model so that the dashboard keeps reading marts only.
 
 ### Continuous integration
 

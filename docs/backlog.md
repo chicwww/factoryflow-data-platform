@@ -48,7 +48,7 @@ Two real bugs found and fixed while building this phase:
 - The Phase 4 DAG never passed the actual run date to the generator, so every simulated day's events were timestamped 2026-01-01 regardless of the DAG's execution date. Fixed by passing start_date explicitly.
 
 ## Phase 6 — Dashboard
-- [ ] Streamlit dashboard reads only from marts (not raw tables)
+- [x] Streamlit dashboard reads only from marts (not raw tables) — skeleton on 2026-12-02, enforced by `tests/test_dashboard_data.py`
 - [ ] Shows freshness, volumes, rejects, defect rate, trends, anomalies
 
 ## Phase 7 — CI, documentation, demo

@@ -89,7 +89,12 @@ units) used by later phases.
 
 ## Screenshots
 
-To be added in Phase 6 (dashboard) and Phase 7 (final documentation pass).
+Dashboard skeleton (synthetic sample data, `make dashboard` after `make dbt-build`):
+
+![FactoryFlow dashboard skeleton](docs/img/dashboard-squelette.png)
+
+More screenshots will follow as the dashboard gains charts (Phase 6) and in
+the final documentation pass (Phase 7).
 
 ## Limitations
 
