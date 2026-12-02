@@ -1,0 +1,61 @@
+"""Tests for src/factoryflow/dashboard_data.py (no database needed)."""
+
+import re
+import sys
+from datetime import date
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
+from factoryflow.dashboard_data import (  # noqa: E402
+    MART_QUERIES,
+    MARTS_SCHEMA,
+    load_mart,
+    summarize_production,
+)
+
+
+def _daily(rows):
+    columns = ["production_date", "machine_id", "event_count", "checked_count", "fail_count"]
+    return pd.DataFrame(rows, columns=columns)
+
+
+def test_every_query_reads_only_from_the_marts_schema():
+    for name, sql in MART_QUERIES.items():
+        relations = re.findall(r"\bFROM\s+([\w.]+)", sql, flags=re.IGNORECASE)
+        assert relations == [f"{MARTS_SCHEMA}.{name}"], name
+
+
+def test_load_mart_refuses_a_table_outside_the_list():
+    with pytest.raises(KeyError):
+        load_mart(conn=None, name="raw.production_events")
+
+
+def test_summary_weights_the_defect_rate_by_number_of_checks():
+    daily = _daily(
+        [
+            (date(2026, 1, 1), "M1", 10, 2, 2),  # 100 % on 2 checks
+            (date(2026, 1, 2), "M2", 10, 198, 0),  # 0 % on 198 checks
+        ]
+    )
+    summary = summarize_production(daily)
+    assert summary.defect_rate == 0.01  # 2 / 200, not the mean of 1.0 and 0.0
+    assert summary.machine_count == 2
+    assert summary.day_count == 2
+    assert summary.event_count == 20
+    assert (summary.first_day, summary.last_day) == (date(2026, 1, 1), date(2026, 1, 2))
+
+
+def test_summary_defect_rate_is_none_without_any_check():
+    summary = summarize_production(_daily([(date(2026, 1, 1), "M1", 5, 0, 0)]))
+    assert summary.defect_rate is None
+
+
+def test_summary_of_an_empty_mart():
+    summary = summarize_production(_daily([]))
+    assert summary.machine_count == 0
+    assert summary.day_count == 0
+    assert summary.defect_rate is None

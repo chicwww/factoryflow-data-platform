@@ -12,3 +12,9 @@ psycopg2-binary==2.9.12
 dbt-core==1.11.17
 dbt-postgres==1.11.0
 scikit-learn==1.9.0
+# Tableau de bord (phase 6). Versions vérifiées le 2026-12-02 :
+# https://docs.streamlit.io/develop/quick-reference/release-notes/2026 (1.67.0)
+# https://pandas.pydata.org/docs/whatsnew/v3.1.0.html (série 3.1)
+# 1.68.0 et pandas 3.1.2 sont sortis la veille : on garde la version précédente.
+streamlit==1.67.0
+pandas==3.1.1
