@@ -33,10 +33,10 @@ Légende : `[x]` fait (date réelle du travail), `[ ]` à faire.
 - [x] Jour 10 — CI : job dbt (`dbt build` sur le PostgreSQL de service) — fait le 29 nov. 2026 ; 57 nœuds dbt réussis, test de scoring sur les marts enfin exécuté en CI (run n° 5 vert), dbt-core épinglé en 1.11.17 car pip installait une bêta
 - [x] Jour 11 — Test d'import du DAG Airflow (aucune erreur d'import, ordre des tâches) — fait le 30 nov. 2026 ; DAG migré aux imports d'Airflow 3 (3.4.0), 5 tests de chargement, job CI `airflow` (run n° 7 vert, 4 jobs) ; bogue réel corrigé : les lots générés étaient toujours datés du 2026-01-01 ; exécution complète `airflow dags test` réussie en local
 - [x] Jour 12 — Dictionnaire de données (`docs/data-dictionary.md`) aligné sur les schémas dbt — fait le 1er déc. 2026 ; chaque colonne des 4 sources et 9 modèles décrite dans les YAML dbt, dictionnaire généré depuis `manifest.json` et `catalog.json` (13 relations, types réels), `--check` ajouté au job CI `dbt` (run n° 9 vert, 4 jobs) ; `raw.quarantine` et `raw.anomaly_scores` hors dictionnaire car ce ne sont pas des sources dbt
-- [ ] Jour 13 — Phase 6 : squelette du tableau de bord Streamlit lisant uniquement les marts, avec test
+- [x] Jour 13 — Phase 6 : squelette du tableau de bord Streamlit lisant uniquement les marts, avec test — fait le 2 déc. 2026 ; `dashboard/app.py` (4 indicateurs, 3 marts en tableaux), liste blanche des marts dans `dashboard_data.py`, 8 tests dont 3 avec `AppTest` (base injoignable, marts absents, marts construits), `make dashboard`, Streamlit 1.67.0 et pandas 3.1.1 épinglés ; CI run n° 11 verte (4 jobs, test « marts construits » réussi dans le job `dbt`)
 - [ ] Jour 14 — Data-Science-Project- : amélioration réelle (respecter ses règles, ne pas toucher `preparation-preuves` ni `etapes/`)
-- [ ] Jour 15 — Tableau de bord : fraîcheur, volumes, rejets
-- [ ] Jour 16 — Tableau de bord : taux de défauts, tendances, anomalies
+- [ ] Jour 15 — Tableau de bord : fraîcheur, volumes, rejets (remarque du jour 13 : exposer d'abord `raw.quarantine` par un modèle dbt pour rester sur les marts)
+- [ ] Jour 16 — Tableau de bord : taux de défauts, tendances, anomalies (idem pour `raw.anomaly_scores`)
 - [ ] Jour 17 — Workflow GitHub Actions qui publie `docs/wiki/` dans le wiki GitHub
 - [ ] Jour 18 — Qualité : tests de fraîcheur des sources dbt et contrats de colonnes
 - [ ] Jour 19 — Commande unique `make demo` (services + pipeline complet)
