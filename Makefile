@@ -1,4 +1,4 @@
-.PHONY: setup start stop test lint dbt-build data-dictionary airflow-test clean
+.PHONY: setup start stop test lint dbt-build data-dictionary dashboard airflow-test clean
 
 setup: ## Install Python dependencies in a local virtual environment
 	python3 -m venv .venv
@@ -15,8 +15,8 @@ test: ## Run the Python test suite
 	. .venv/bin/activate && pytest -v
 
 lint: ## Run Ruff static analysis and format check
-	. .venv/bin/activate && ruff check src tests scripts airflow
-	. .venv/bin/activate && ruff format --check src tests scripts airflow
+	. .venv/bin/activate && ruff check src tests scripts airflow dashboard
+	. .venv/bin/activate && ruff format --check src tests scripts airflow dashboard
 
 dbt-build: ## Load the sample data, then build and test every dbt model (same steps as CI)
 	. .venv/bin/activate && python scripts/ingest_sample_data.py
@@ -25,6 +25,9 @@ dbt-build: ## Load the sample data, then build and test every dbt model (same st
 data-dictionary: ## Regenerate docs/data-dictionary.md from the dbt artifacts (run dbt-build first)
 	. .venv/bin/activate && dbt docs generate --project-dir dbt --profiles-dir dbt
 	. .venv/bin/activate && python scripts/build_data_dictionary.py
+
+dashboard: ## Open the Streamlit dashboard on http://localhost:8501 (reads the marts only; run dbt-build first)
+	. .venv/bin/activate && streamlit run dashboard/app.py
 
 PYTHON_MINOR := $(shell python3 -c 'import sys; print(f"{sys.version_info[0]}.{sys.version_info[1]}")')
 AIRFLOW_CONSTRAINTS = https://raw.githubusercontent.com/apache/airflow/constraints-3.4.0/constraints-$(PYTHON_MINOR).txt

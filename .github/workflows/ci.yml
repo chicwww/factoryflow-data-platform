@@ -10,6 +10,8 @@
 # dbt docs generate (catalog.json dans target/) vérifié le 2026-12-01 :
 # https://docs.getdbt.com/reference/commands/cmd-docs
 # https://docs.getdbt.com/reference/artifacts/catalog-json
+# Streamlit AppTest (st.testing.v1) vérifié le 2026-12-02 :
+# https://docs.streamlit.io/develop/api-reference/app-testing/st.testing.v1.AppTest
 # Airflow : installation avec fichier de contraintes vérifiée le 2026-11-30 :
 # https://airflow.apache.org/docs/stable/installation/installing-from-pypi.html
 # https://airflow.apache.org/docs/stable/best-practices.html (tests de DAG)
@@ -33,8 +35,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install ruff==0.9.4
-      - run: ruff check src tests scripts airflow
-      - run: ruff format --check src tests scripts airflow
+      - run: ruff check src tests scripts airflow dashboard
+      - run: ruff format --check src tests scripts airflow dashboard
 
   tests:
     runs-on: ubuntu-latest
@@ -106,6 +108,7 @@ jobs:
       - run: dbt docs generate --project-dir dbt --profiles-dir dbt
       - run: python scripts/build_data_dictionary.py --check
       - run: pytest -v tests/test_scoring.py::test_score_anomalies_writes_rows_when_marts_exist
+      - run: pytest -v tests/test_dashboard_app.py::test_dashboard_shows_the_marts_when_they_are_built
 
   # Chargement du DAG sous Airflow 3 : aucune erreur d'import, aucun import
   # déprécié, ordre des tâches et réglages de reprise. Pas de base requise.
