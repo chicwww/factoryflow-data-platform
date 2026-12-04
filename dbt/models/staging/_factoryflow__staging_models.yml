@@ -115,3 +115,25 @@ models:
         description: Technician who carried out the intervention.
       - name: ingested_at
         description: Timestamp at which the raw row was loaded.
+
+  - name: stg_quarantine
+    description: >
+      One row per row rejected at ingestion, without the raw JSONB payload.
+    columns:
+      - name: quarantine_id
+        description: Surrogate key of the quarantined row.
+        tests:
+          - unique
+          - not_null
+      - name: table_name
+        description: Raw table the rejected row was meant for.
+      - name: row_reference
+        description: Natural key of the rejected row as read in the CSV.
+      - name: reason
+        description: Reason for the rejection.
+      - name: source_file
+        description: Name of the CSV file the row came from.
+      - name: batch_id
+        description: Ingestion batch that rejected the row.
+      - name: quarantined_at
+        description: Timestamp at which the row was quarantined.

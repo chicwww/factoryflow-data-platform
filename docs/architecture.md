@@ -37,9 +37,9 @@ flowchart LR
             AS[("anomaly_scores")]
         end
         subgraph DBT["dbt Core (dbt-postgres)"]
-            STG["staging (views)<br/>4 stg_ models"]
+            STG["staging (views)<br/>5 stg_ models"]
             INT["intermediate (views)<br/>int_production_enriched<br/>int_daily_machine_summary"]
-            MART["marts (tables)<br/>mart_production_daily<br/>mart_quality_summary<br/>mart_machine_downtime"]
+            MART["marts (tables)<br/>mart_production_daily<br/>mart_quality_summary<br/>mart_machine_downtime<br/>mart_ingestion_health<br/>mart_quarantine_reasons"]
         end
     end
 
@@ -51,6 +51,7 @@ flowchart LR
     ING -->|valid rows| RT
     ING -->|invalid rows + reason| Q
     RT --> STG --> INT --> MART
+    Q --> STG
     MART -->|mart_production_daily| SCORE --> AS
     MART -.-> DASH
     AS -.-> DASH
@@ -62,7 +63,10 @@ flowchart LR
 Two design rules are visible in the diagram:
 
 - Invalid rows never reach the raw tables: they are routed to
-  `raw.quarantine` with a reason, so nothing is silently dropped.
+  `raw.quarantine` with a reason, so nothing is silently dropped. Since
+  2026-12-04, `raw.quarantine` is also a dbt source: `stg_quarantine` feeds
+  `mart_ingestion_health` and `mart_quarantine_reasons`, so the dashboard can
+  show rejections while still reading marts only.
 - Anomaly scores are written to their own table and never merged into the
   marts: a model output is a candidate for review, not a business fact
   (see [ADR 0003](decisions/0003-statistical-baseline-before-isolation-forest.md)).
@@ -83,7 +87,7 @@ flowchart LR
 ```
 
 `publish_results` only logs a message for now. The dashboard
-(`dashboard/app.py`, skeleton since 2026-12-02) reads the three marts only,
+(`dashboard/app.py`, skeleton since 2026-12-02) reads the marts only,
 through the allow-list in `src/factoryflow/dashboard_data.py`. The dotted
 link from `raw.anomaly_scores` is still planned: the scores must first be
 exposed through a dbt model so that the dashboard keeps reading marts only.

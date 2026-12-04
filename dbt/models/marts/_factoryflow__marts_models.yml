@@ -77,3 +77,43 @@ models:
         description: Sum of duration_hours over all interventions; 0 for a machine never serviced.
       - name: last_maintenance_end
         description: End time of the latest intervention; null for a machine never serviced.
+
+  - name: mart_ingestion_health
+    description: >
+      One row per raw table. Loaded and quarantined row counts, rejection
+      rate and the time of the latest load and rejection. Rows skipped as
+      duplicates are not stored anywhere, so they are not counted here.
+    columns:
+      - name: table_name
+        description: Raw table (machines, production_events, quality_checks, maintenance_events).
+        tests:
+          - unique
+          - not_null
+      - name: loaded_row_count
+        description: Rows present in the raw table.
+      - name: quarantined_row_count
+        description: Rows rejected for this table; 0 when none was rejected.
+      - name: rejection_rate
+        description: >
+          quarantined / (loaded + quarantined), rounded to 4 decimals; null
+          when the table received no row at all.
+      - name: last_loaded_at
+        description: Latest ingested_at in the raw table; null when it is empty.
+      - name: last_quarantined_at
+        description: Latest quarantined_at for this table; null when nothing was rejected.
+
+  - name: mart_quarantine_reasons
+    description: One row per raw table and rejection reason, with the number of rejected rows.
+    columns:
+      - name: table_name
+        description: Raw table the rejected rows were meant for.
+        tests:
+          - not_null
+      - name: reason
+        description: Reason for the rejection.
+        tests:
+          - not_null
+      - name: quarantined_row_count
+        description: Number of rows rejected for this reason.
+      - name: last_quarantined_at
+        description: Latest rejection for this reason.
