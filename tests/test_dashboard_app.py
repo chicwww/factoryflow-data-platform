@@ -69,4 +69,8 @@ def test_dashboard_shows_the_marts_when_they_are_built(monkeypatch):
     assert not at.error and not at.warning
     assert [m.label for m in at.metric][:2] == ["Machines", "Événements de production"]
     assert int(at.metric[0].value) > 0
-    assert len(at.dataframe) == 3
+    assert len(at.dataframe) == 5
+    labels = [m.label for m in at.metric]
+    assert "Lignes en quarantaine" in labels
+    # The sample data contains rows built to be rejected (see ingest.py).
+    assert int(at.metric[labels.index("Lignes en quarantaine")].value) > 0

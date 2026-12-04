@@ -2,7 +2,7 @@
 
 import re
 import sys
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -13,6 +13,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 from factoryflow.dashboard_data import (  # noqa: E402
     MART_QUERIES,
     MARTS_SCHEMA,
+    add_freshness,
+    freshness_status,
     load_mart,
     summarize_production,
 )
@@ -59,3 +61,27 @@ def test_summary_of_an_empty_mart():
     assert summary.machine_count == 0
     assert summary.day_count == 0
     assert summary.defect_rate is None
+
+
+NOW = datetime(2026, 12, 4, 12, 0, tzinfo=UTC)
+
+
+def test_freshness_labels_recent_late_and_empty_tables():
+    assert freshness_status(NOW - timedelta(hours=1), NOW) == "à jour"
+    assert freshness_status(NOW - timedelta(hours=26), NOW) == "à jour"  # limit included
+    assert freshness_status(NOW - timedelta(hours=27), NOW) == "en retard"
+    assert freshness_status(None, NOW) == "vide"
+
+
+def test_add_freshness_keeps_the_mart_and_adds_two_columns():
+    health = pd.DataFrame(
+        {
+            "table_name": ["machines", "quality_checks"],
+            "last_loaded_at": [NOW - timedelta(hours=3), pd.NaT],
+        }
+    )
+    out = add_freshness(health, NOW)
+    assert out["age_hours"].iloc[0] == 3.0
+    assert pd.isna(out["age_hours"].iloc[1])
+    assert out["freshness"].tolist() == ["à jour", "vide"]
+    assert "freshness" not in health.columns  # the input is not modified

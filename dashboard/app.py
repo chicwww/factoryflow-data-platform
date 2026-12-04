@@ -7,6 +7,7 @@ sample, not a real factory.
 """
 
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 import psycopg2
@@ -16,7 +17,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from factoryflow.dashboard_data import (  # noqa: E402
     MART_QUERIES,
+    MAX_DATA_AGE,
     MartsNotBuiltError,
+    add_freshness,
     load_mart,
     summarize_production,
 )
@@ -59,3 +62,18 @@ st.subheader("Qualité par produit")
 st.dataframe(marts["mart_quality_summary"], hide_index=True)
 st.subheader("Arrêts de maintenance par machine")
 st.dataframe(marts["mart_machine_downtime"], hide_index=True)
+
+st.subheader("Fraîcheur, volumes et rejets de l'ingestion")
+health = add_freshness(marts["mart_ingestion_health"], datetime.now(UTC))
+late = health.loc[health["freshness"] != "à jour", "table_name"].tolist()
+if late:
+    max_hours = MAX_DATA_AGE.total_seconds() / 3600
+    st.warning(
+        f"Tables vides ou non chargées depuis plus de {max_hours:.0f} h : " + ", ".join(late)
+    )
+volumes = st.columns(2)
+volumes[0].metric("Lignes chargées", int(health["loaded_row_count"].sum()))
+volumes[1].metric("Lignes en quarantaine", int(health["quarantined_row_count"].sum()))
+st.dataframe(health, hide_index=True)
+st.caption("Rejets par motif (les lignes écartées comme doublons ne sont pas stockées).")
+st.dataframe(marts["mart_quarantine_reasons"], hide_index=True)
