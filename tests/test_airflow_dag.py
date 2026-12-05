@@ -26,6 +26,7 @@ EXPECTED_ORDER = [
     "dbt_run",
     "dbt_test",
     "score_anomalies",
+    "dbt_build_anomaly_review",
     "publish_results",
 ]
 
@@ -54,6 +55,17 @@ def test_tasks_form_the_expected_linear_chain(dagbag):
     for upstream, downstream in zip(EXPECTED_ORDER, EXPECTED_ORDER[1:]):
         assert dag.get_task(upstream).downstream_task_ids == {downstream}
     assert dag.get_task(EXPECTED_ORDER[-1]).downstream_task_ids == set()
+
+
+def test_anomaly_models_are_built_only_after_scoring(dagbag):
+    dag = dagbag.dags[DAG_ID]
+    for task_id in ("dbt_run", "dbt_test"):
+        task = dag.get_task(task_id)
+        assert "--exclude {{ params.selector }}" in task.bash_command
+        assert task.params["selector"] == "stg_anomaly_scores+"
+    rebuild = dag.get_task("dbt_build_anomaly_review")
+    assert "dbt build --select {{ params.selector }}" in rebuild.bash_command
+    assert rebuild.params["selector"] == "stg_anomaly_scores+"
 
 
 def test_schedule_and_resilience_settings(dagbag):

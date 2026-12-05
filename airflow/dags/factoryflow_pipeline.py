@@ -1,7 +1,15 @@
 """FactoryFlow daily batch pipeline.
 
 Steps: detect or generate the day's raw data -> ingest into PostgreSQL ->
-dbt run -> dbt test -> score anomalies (baseline + IsolationForest) -> publish.
+dbt run -> dbt test -> score anomalies (baseline + IsolationForest) ->
+dbt build of the anomaly review mart -> publish.
+
+Why two dbt steps: mart_anomaly_review reads raw.anomaly_scores, which is
+written by the scoring step, which itself reads mart_production_daily. The
+first dbt steps therefore exclude stg_anomaly_scores and everything
+downstream of it (a stale score would fail its test before it could be
+refreshed); the second step builds and tests that part once the scores are
+up to date.
 
 Status note (kept honest on purpose): score_anomalies now runs the real
 Phase 5 scoring (see src/factoryflow/scoring.py) and writes to
@@ -29,6 +37,10 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 logger = logging.getLogger("factoryflow.airflow")
+
+# dbt selector: the staging view of raw.anomaly_scores and every model and
+# test downstream of it (the trailing + is dbt's descendant operator).
+ANOMALY_MODELS = "stg_anomaly_scores+"
 
 default_args = {
     "owner": "factoryflow",
@@ -131,9 +143,13 @@ with DAG(
             "if [ -f {{ params.dbt_venv }}/bin/activate ]; then "
             "source {{ params.dbt_venv }}/bin/activate; fi && "
             "cd {{ params.dbt_dir }} && "
-            "DBT_PROFILES_DIR={{ params.dbt_dir }} dbt run"
+            "DBT_PROFILES_DIR={{ params.dbt_dir }} dbt run --exclude {{ params.selector }}"
         ),
-        params={"dbt_dir": str(PROJECT_ROOT / "dbt"), "dbt_venv": str(PROJECT_ROOT / ".venv-dbt")},
+        params={
+            "dbt_dir": str(PROJECT_ROOT / "dbt"),
+            "dbt_venv": str(PROJECT_ROOT / ".venv-dbt"),
+            "selector": ANOMALY_MODELS,
+        },
     )
 
     dbt_test = BashOperator(
@@ -142,12 +158,39 @@ with DAG(
             "if [ -f {{ params.dbt_venv }}/bin/activate ]; then "
             "source {{ params.dbt_venv }}/bin/activate; fi && "
             "cd {{ params.dbt_dir }} && "
-            "DBT_PROFILES_DIR={{ params.dbt_dir }} dbt test"
+            "DBT_PROFILES_DIR={{ params.dbt_dir }} dbt test --exclude {{ params.selector }}"
         ),
-        params={"dbt_dir": str(PROJECT_ROOT / "dbt"), "dbt_venv": str(PROJECT_ROOT / ".venv-dbt")},
+        params={
+            "dbt_dir": str(PROJECT_ROOT / "dbt"),
+            "dbt_venv": str(PROJECT_ROOT / ".venv-dbt"),
+            "selector": ANOMALY_MODELS,
+        },
+    )
+
+    dbt_build_anomaly_review = BashOperator(
+        task_id="dbt_build_anomaly_review",
+        bash_command=(
+            "if [ -f {{ params.dbt_venv }}/bin/activate ]; then "
+            "source {{ params.dbt_venv }}/bin/activate; fi && "
+            "cd {{ params.dbt_dir }} && "
+            "DBT_PROFILES_DIR={{ params.dbt_dir }} dbt build --select {{ params.selector }}"
+        ),
+        params={
+            "dbt_dir": str(PROJECT_ROOT / "dbt"),
+            "dbt_venv": str(PROJECT_ROOT / ".venv-dbt"),
+            "selector": ANOMALY_MODELS,
+        },
     )
 
     score = PythonOperator(task_id="score_anomalies", python_callable=score_anomalies)
     publish = PythonOperator(task_id="publish_results", python_callable=publish_results)
 
-    generate_or_detect >> ingest >> dbt_run >> dbt_test >> score >> publish
+    (
+        generate_or_detect
+        >> ingest
+        >> dbt_run
+        >> dbt_test
+        >> score
+        >> dbt_build_anomaly_review
+        >> publish
+    )

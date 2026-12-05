@@ -39,7 +39,7 @@ flowchart LR
         subgraph DBT["dbt Core (dbt-postgres)"]
             STG["staging (views)<br/>5 stg_ models"]
             INT["intermediate (views)<br/>int_production_enriched<br/>int_daily_machine_summary"]
-            MART["marts (tables)<br/>mart_production_daily<br/>mart_quality_summary<br/>mart_machine_downtime<br/>mart_ingestion_health<br/>mart_quarantine_reasons"]
+            MART["marts (tables)<br/>mart_production_daily<br/>mart_quality_summary<br/>mart_machine_downtime<br/>mart_ingestion_health<br/>mart_quarantine_reasons<br/>mart_defect_trend<br/>mart_anomaly_review"]
         end
     end
 
@@ -53,8 +53,8 @@ flowchart LR
     RT --> STG --> INT --> MART
     Q --> STG
     MART -->|mart_production_daily| SCORE --> AS
+    AS -->|stg_anomaly_scores| MART
     MART -.-> DASH
-    AS -.-> DASH
 
     classDef planned stroke-dasharray: 5 5
     class DASH planned
@@ -68,8 +68,11 @@ Two design rules are visible in the diagram:
   `mart_ingestion_health` and `mart_quarantine_reasons`, so the dashboard can
   show rejections while still reading marts only.
 - Anomaly scores are written to their own table and never merged into the
-  marts: a model output is a candidate for review, not a business fact
-  (see [ADR 0003](decisions/0003-statistical-baseline-before-isolation-forest.md)).
+  production marts: a model output is a candidate for review, not a business
+  fact (see [ADR 0003](decisions/0003-statistical-baseline-before-isolation-forest.md)).
+  Since 2026-12-05 they reach the dashboard through `stg_anomaly_scores` and
+  their own mart, `mart_anomaly_review`, which sets each flag next to the
+  production figures of that machine-day.
 
 ### Orchestration (Airflow DAG `factoryflow_pipeline`)
 
@@ -80,17 +83,23 @@ Task order as declared in `airflow/dags/factoryflow_pipeline.py`
 flowchart LR
     T1["generate_or_detect_file"] --> T2["ingest_to_postgres"]
     T2 --> T3["dbt_run"] --> T4["dbt_test"]
-    T4 --> T5["score_anomalies"] --> T6["publish_results<br/>(placeholder)"]
+    T4 --> T5["score_anomalies"] --> T6["dbt_build_anomaly_review"]
+    T6 --> T7["publish_results<br/>(placeholder)"]
 
     classDef planned stroke-dasharray: 5 5
-    class T6 planned
+    class T7 planned
 ```
 
 `publish_results` only logs a message for now. The dashboard
 (`dashboard/app.py`, skeleton since 2026-12-02) reads the marts only,
-through the allow-list in `src/factoryflow/dashboard_data.py`. The dotted
-link from `raw.anomaly_scores` is still planned: the scores must first be
-exposed through a dbt model so that the dashboard keeps reading marts only.
+through the allow-list in `src/factoryflow/dashboard_data.py`.
+
+dbt runs twice. `dbt_run` and `dbt_test` exclude `stg_anomaly_scores+`
+(the staging view of the scores and everything downstream of it), because
+the scores of the day do not exist yet and a stale score would fail its
+test before scoring could refresh it. Once `score_anomalies` has written
+`raw.anomaly_scores`, `dbt_build_anomaly_review` builds and tests that part
+of the graph.
 
 ### Continuous integration
 

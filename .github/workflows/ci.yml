@@ -7,6 +7,8 @@
 # dbt : options --project-dir et --profiles-dir vérifiées le 2026-11-29 :
 # https://docs.getdbt.com/docs/local/profiles.yml
 # https://docs.getdbt.com/reference/dbt-commands
+# Sélecteur stg_anomaly_scores+ (opérateur + des descendants) vérifié le 2026-12-05 :
+# https://docs.getdbt.com/reference/node-selection/graph-operators
 # dbt docs generate (catalog.json dans target/) vérifié le 2026-12-01 :
 # https://docs.getdbt.com/reference/commands/cmd-docs
 # https://docs.getdbt.com/reference/artifacts/catalog-json
@@ -70,8 +72,9 @@ jobs:
       - run: pytest -v
 
   # Chaîne complète sur une base vierge : ingestion de l'échantillon, puis
-  # dbt build (modèles et tests de données dans l'ordre du graphe), puis le
-  # test de scoring qui a besoin des marts (ignoré dans le job tests).
+  # dbt build (modèles et tests de données dans l'ordre du graphe), notation
+  # des anomalies puis reconstruction des modèles qui lisent les scores, puis
+  # les tests Python qui ont besoin des marts (ignorés dans le job tests).
   dbt:
     runs-on: ubuntu-latest
     needs: lint
@@ -105,6 +108,8 @@ jobs:
       - run: python scripts/ingest_sample_data.py
       - run: dbt debug --project-dir dbt --profiles-dir dbt
       - run: dbt build --project-dir dbt --profiles-dir dbt
+      - run: python scripts/score_anomalies.py
+      - run: dbt build --project-dir dbt --profiles-dir dbt --select stg_anomaly_scores+
       - run: dbt docs generate --project-dir dbt --profiles-dir dbt
       - run: python scripts/build_data_dictionary.py --check
       - run: pytest -v tests/test_scoring.py::test_score_anomalies_writes_rows_when_marts_exist
