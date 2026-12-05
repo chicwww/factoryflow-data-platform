@@ -4,6 +4,24 @@ Fichier généré par `make data-dictionary` à partir des artefacts dbt (`manif
 
 ## Sources (schéma raw)
 
+### `raw.anomaly_scores` (base table)
+
+Written by scripts/score_anomalies.py after dbt has built mart_production_daily: one row per scored machine-day. Model output, not a business fact — exposed to dbt only so that the dashboard reads it through a mart, kept apart from the production figures.
+
+| Colonne | Type | Description |
+| --- | --- | --- |
+| `machine_day_key` | text | Machine-day key, equal to production_day_id in mart_production_daily. |
+| `machine_id` | text | Machine the scored day belongs to. |
+| `production_date` | date | Scored calendar day. |
+| `total_quantity` | integer | total_quantity of the machine-day at scoring time. |
+| `baseline_mean` | double precision | Leave-one-out mean of total_quantity over the machine's other days; null with fewer than 2 other days. |
+| `baseline_stddev` | double precision | Leave-one-out population standard deviation over the same days. |
+| `baseline_z_score` | double precision | (total_quantity - baseline_mean) / baseline_stddev; null when the stddev is null or 0. |
+| `is_baseline_anomaly` | boolean | True when the absolute z-score exceeds 2.5. |
+| `isolation_forest_score` | double precision | IsolationForest decision function (lower is more unusual); null when fewer than 20 machine-days were available. |
+| `is_isolation_forest_anomaly` | boolean | True when IsolationForest labels the machine-day an outlier. |
+| `scored_at` | timestamp with time zone | Timestamp (with time zone) of the latest scoring of this machine-day. |
+
 ### `raw.machines` (base table)
 
 One row per factory machine.
@@ -83,6 +101,24 @@ Rows rejected at ingestion time, with the reason. Exposed to dbt so that the rej
 | `quarantined_at` | timestamp with time zone | Timestamp (with time zone) at which the row was quarantined. |
 
 ## Staging
+
+### `public_staging.stg_anomaly_scores` (view)
+
+One row per scored machine-day, with machine_day_key renamed to production_day_id to match mart_production_daily.
+
+| Colonne | Type | Description |
+| --- | --- | --- |
+| `production_day_id` | text | Machine-day key (machine_id + production_date). |
+| `machine_id` | text | Machine the scored day belongs to. |
+| `production_date` | date | Scored calendar day. |
+| `total_quantity` | integer | total_quantity of the machine-day at scoring time. |
+| `baseline_mean` | double precision | Leave-one-out mean of total_quantity over the machine's other days. |
+| `baseline_stddev` | double precision | Leave-one-out population standard deviation over the same days. |
+| `baseline_z_score` | double precision | Distance to the baseline in standard deviations. |
+| `is_baseline_anomaly` | boolean | True when the absolute z-score exceeds 2.5. |
+| `isolation_forest_score` | double precision | IsolationForest decision function; null when the model was skipped. |
+| `is_isolation_forest_anomaly` | boolean | True when IsolationForest labels the machine-day an outlier. |
+| `scored_at` | timestamp with time zone | Timestamp of the latest scoring of this machine-day. |
 
 ### `public_staging.stg_machines` (view)
 
@@ -196,6 +232,40 @@ One row per production event, enriched with machine type and its quality check r
 | `has_duplicate_quality_checks` | boolean | True when the event had more than one quality check upstream. |
 
 ## Marts
+
+### `public_marts.mart_anomaly_review` (base table)
+
+One row per scored machine-day, joined to the production figures of that day so that a person can review each flag. The flags are candidates from a statistical model, not confirmed incidents. Empty until scripts/score_anomalies.py has run and this model is rebuilt.
+
+| Colonne | Type | Description |
+| --- | --- | --- |
+| `production_day_id` | text | Machine-day key (machine_id + production_date). |
+| `machine_id` | text | Machine the scored day belongs to. |
+| `machine_type` | text | Machine family; null when the machine-day is no longer in mart_production_daily (stale score). |
+| `production_date` | date | Scored calendar day. |
+| `total_quantity` | integer | total_quantity of the machine-day at scoring time. |
+| `baseline_mean` | numeric | Leave-one-out mean of the machine's other days, rounded to 1 decimal. |
+| `baseline_z_score` | numeric | Distance to the baseline in standard deviations, rounded to 2 decimals. |
+| `isolation_forest_score` | numeric | IsolationForest decision function rounded to 4 decimals; null when the model was skipped. |
+| `defect_rate` | numeric | Defect rate of the machine-day, from mart_production_daily. |
+| `unit_inconsistency_count` | bigint | Events of the machine-day logged in kg instead of units. |
+| `flagged_by` | text | Method that flagged the machine-day (baseline, isolation_forest or both); null when none did. |
+| `scored_at` | timestamp with time zone | Timestamp of the latest scoring of this machine-day. |
+
+### `public_marts.mart_defect_trend` (base table)
+
+One row per calendar day, all machines together: checks, failures, the day's defect rate and the rate over the 7 calendar days ending that day. Both rates are weighted by the number of checks and are null when there is no check, never 0.
+
+| Colonne | Type | Description |
+| --- | --- | --- |
+| `production_date` | date | Calendar day. |
+| `machine_count` | bigint | Number of machines that produced that day. |
+| `checked_count` | numeric | Number of checked production events that day. |
+| `fail_count` | numeric | Number of failed checks that day. |
+| `defect_rate` | numeric | fail_count / checked_count rounded to 4 decimals; null when checked_count is 0. |
+| `checked_count_7d` | numeric | Checked events over the 7 calendar days ending on production_date. |
+| `fail_count_7d` | numeric | Failed checks over the same 7 calendar days. |
+| `defect_rate_7d` | numeric | fail_count_7d / checked_count_7d rounded to 4 decimals; null when checked_count_7d is 0. |
 
 ### `public_marts.mart_ingestion_health` (base table)
 

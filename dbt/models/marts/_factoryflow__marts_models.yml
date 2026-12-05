@@ -117,3 +117,69 @@ models:
         description: Number of rows rejected for this reason.
       - name: last_quarantined_at
         description: Latest rejection for this reason.
+
+  - name: mart_defect_trend
+    description: >
+      One row per calendar day, all machines together: checks, failures,
+      the day's defect rate and the rate over the 7 calendar days ending
+      that day. Both rates are weighted by the number of checks and are null
+      when there is no check, never 0.
+    columns:
+      - name: production_date
+        description: Calendar day.
+        tests:
+          - unique
+          - not_null
+      - name: machine_count
+        description: Number of machines that produced that day.
+      - name: checked_count
+        description: Number of checked production events that day.
+      - name: fail_count
+        description: Number of failed checks that day.
+      - name: defect_rate
+        description: fail_count / checked_count rounded to 4 decimals; null when checked_count is 0.
+      - name: checked_count_7d
+        description: Checked events over the 7 calendar days ending on production_date.
+      - name: fail_count_7d
+        description: Failed checks over the same 7 calendar days.
+      - name: defect_rate_7d
+        description: fail_count_7d / checked_count_7d rounded to 4 decimals; null when checked_count_7d is 0.
+
+  - name: mart_anomaly_review
+    description: >
+      One row per scored machine-day, joined to the production figures of
+      that day so that a person can review each flag. The flags are
+      candidates from a statistical model, not confirmed incidents. Empty
+      until scripts/score_anomalies.py has run and this model is rebuilt.
+    columns:
+      - name: production_day_id
+        description: Machine-day key (machine_id + production_date).
+        tests:
+          - unique
+          - not_null
+      - name: machine_id
+        description: Machine the scored day belongs to.
+      - name: machine_type
+        description: Machine family; null when the machine-day is no longer in mart_production_daily (stale score).
+      - name: production_date
+        description: Scored calendar day.
+      - name: total_quantity
+        description: total_quantity of the machine-day at scoring time.
+      - name: baseline_mean
+        description: Leave-one-out mean of the machine's other days, rounded to 1 decimal.
+      - name: baseline_z_score
+        description: Distance to the baseline in standard deviations, rounded to 2 decimals.
+      - name: isolation_forest_score
+        description: IsolationForest decision function rounded to 4 decimals; null when the model was skipped.
+      - name: defect_rate
+        description: Defect rate of the machine-day, from mart_production_daily.
+      - name: unit_inconsistency_count
+        description: Events of the machine-day logged in kg instead of units.
+      - name: flagged_by
+        description: Method that flagged the machine-day (baseline, isolation_forest or both); null when none did.
+        tests:
+          - accepted_values:
+              arguments:
+                values: ["baseline", "isolation_forest", "both"]
+      - name: scored_at
+        description: Timestamp of the latest scoring of this machine-day.

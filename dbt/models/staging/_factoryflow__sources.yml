@@ -170,3 +170,39 @@ sources:
             description: Identifier of the ingestion batch that rejected the row (lineage).
           - name: quarantined_at
             description: Timestamp (with time zone) at which the row was quarantined.
+
+      - name: anomaly_scores
+        description: >
+          Written by scripts/score_anomalies.py after dbt has built
+          mart_production_daily: one row per scored machine-day. Model
+          output, not a business fact — exposed to dbt only so that the
+          dashboard reads it through a mart, kept apart from the production
+          figures.
+        columns:
+          - name: machine_day_key
+            description: Machine-day key, equal to production_day_id in mart_production_daily.
+            tests:
+              - unique
+              - not_null
+          - name: machine_id
+            description: Machine the scored day belongs to.
+            tests:
+              - not_null
+          - name: production_date
+            description: Scored calendar day.
+          - name: total_quantity
+            description: total_quantity of the machine-day at scoring time.
+          - name: baseline_mean
+            description: Leave-one-out mean of total_quantity over the machine's other days; null with fewer than 2 other days.
+          - name: baseline_stddev
+            description: Leave-one-out population standard deviation over the same days.
+          - name: baseline_z_score
+            description: (total_quantity - baseline_mean) / baseline_stddev; null when the stddev is null or 0.
+          - name: is_baseline_anomaly
+            description: True when the absolute z-score exceeds 2.5.
+          - name: isolation_forest_score
+            description: IsolationForest decision function (lower is more unusual); null when fewer than 20 machine-days were available.
+          - name: is_isolation_forest_anomaly
+            description: True when IsolationForest labels the machine-day an outlier.
+          - name: scored_at
+            description: Timestamp (with time zone) of the latest scoring of this machine-day.
