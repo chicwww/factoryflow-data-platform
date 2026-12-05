@@ -20,6 +20,8 @@ from factoryflow.dashboard_data import (  # noqa: E402
     MAX_DATA_AGE,
     MartsNotBuiltError,
     add_freshness,
+    defect_trend_series,
+    flagged_for_review,
     load_mart,
     summarize_production,
 )
@@ -55,6 +57,29 @@ kpis[2].metric(
 )
 kpis[3].metric("Jours couverts", summary.day_count)
 st.caption(f"Période des marts : du {summary.first_day} au {summary.last_day}.")
+
+st.subheader("Taux de défauts : tendance")
+trend = marts["mart_defect_trend"]
+st.line_chart(defect_trend_series(trend))
+st.caption(
+    "Taux pondérés par le nombre de contrôles (défauts / contrôles). "
+    f"{len(trend)} jour(s) de données : tant qu'il y en a moins de 7, "
+    "le taux sur 7 jours couvre seulement les jours disponibles."
+)
+
+st.subheader("Anomalies à examiner")
+review = marts["mart_anomaly_review"]
+if review.empty:
+    st.info("Aucun score d'anomalie : lancez `make dbt-build`, qui note puis reconstruit ce mart.")
+else:
+    flagged = flagged_for_review(review)
+    st.metric("Journées-machines signalées", f"{len(flagged)} sur {len(review)}")
+    st.dataframe(flagged, hide_index=True)
+    st.caption(
+        "Candidats à vérifier, pas des pannes confirmées. Avec peu de jours par machine, "
+        "la moyenne de référence est instable et le z-score peut être très élevé "
+        "(voir ADR 0003)."
+    )
 
 st.subheader("Production par machine et par jour")
 st.dataframe(marts["mart_production_daily"], hide_index=True)

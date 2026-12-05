@@ -3,6 +3,7 @@
 import re
 import sys
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 import pandas as pd
@@ -14,6 +15,8 @@ from factoryflow.dashboard_data import (  # noqa: E402
     MART_QUERIES,
     MARTS_SCHEMA,
     add_freshness,
+    defect_trend_series,
+    flagged_for_review,
     freshness_status,
     load_mart,
     summarize_production,
@@ -85,3 +88,36 @@ def test_add_freshness_keeps_the_mart_and_adds_two_columns():
     assert pd.isna(out["age_hours"].iloc[1])
     assert out["freshness"].tolist() == ["à jour", "vide"]
     assert "freshness" not in health.columns  # the input is not modified
+
+
+def test_defect_trend_series_converts_decimals_and_keeps_missing_rates():
+    trend = pd.DataFrame(
+        {
+            "production_date": [date(2026, 1, 1), date(2026, 1, 2)],
+            "defect_rate": [Decimal("0.0471"), None],
+            "defect_rate_7d": [Decimal("0.0471"), Decimal("0.0359")],
+        }
+    )
+    series = defect_trend_series(trend)
+    assert list(series.columns) == ["Taux du jour (%)", "Taux sur 7 jours (%)"]
+    assert series.iloc[0, 0] == pytest.approx(4.71)
+    assert pd.isna(series.iloc[1, 0])  # no check that day: missing, not 0 %
+    assert series.iloc[1, 1] == pytest.approx(3.59)
+    assert series.index[1] == pd.Timestamp("2026-01-02")
+
+
+def test_flagged_for_review_keeps_flags_only_furthest_first():
+    review = pd.DataFrame(
+        {
+            "machine_id": ["M1", "M2", "M3", "M4"],
+            "baseline_z_score": [Decimal("3.1"), Decimal("-9.8"), Decimal("0.4"), None],
+            "flagged_by": ["baseline", "both", None, "isolation_forest"],
+        }
+    )
+    flagged = flagged_for_review(review)
+    assert flagged["machine_id"].tolist() == ["M2", "M1", "M4"]  # |-9.8| > 3.1, None last
+
+
+def test_flagged_for_review_of_an_unscored_mart():
+    empty = pd.DataFrame(columns=["machine_id", "baseline_z_score", "flagged_by"])
+    assert flagged_for_review(empty).empty

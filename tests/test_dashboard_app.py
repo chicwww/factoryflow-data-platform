@@ -69,8 +69,10 @@ def test_dashboard_shows_the_marts_when_they_are_built(monkeypatch):
     assert not at.error and not at.warning
     assert [m.label for m in at.metric][:2] == ["Machines", "Événements de production"]
     assert int(at.metric[0].value) > 0
-    assert len(at.dataframe) == 5
+    assert len(at.dataframe) == 6  # 5 marts shown as tables + the flagged machine-days
     labels = [m.label for m in at.metric]
     assert "Lignes en quarantaine" in labels
     # The sample data contains rows built to be rejected (see ingest.py).
     assert int(at.metric[labels.index("Lignes en quarantaine")].value) > 0
+    # make dbt-build and the CI dbt job score the anomalies before this test.
+    assert "Journées-machines signalées" in labels

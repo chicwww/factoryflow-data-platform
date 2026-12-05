@@ -45,6 +45,19 @@ MART_QUERIES: dict[str, str] = {
         FROM {MARTS_SCHEMA}.mart_quarantine_reasons
         ORDER BY quarantined_row_count DESC, table_name, reason
     """,
+    "mart_defect_trend": f"""
+        SELECT production_date, machine_count, checked_count, fail_count,
+               defect_rate, defect_rate_7d
+        FROM {MARTS_SCHEMA}.mart_defect_trend
+        ORDER BY production_date
+    """,
+    "mart_anomaly_review": f"""
+        SELECT production_date, machine_id, machine_type, total_quantity, baseline_mean,
+               baseline_z_score, isolation_forest_score, defect_rate,
+               unit_inconsistency_count, flagged_by
+        FROM {MARTS_SCHEMA}.mart_anomaly_review
+        ORDER BY production_date, machine_id
+    """,
 }
 
 # The Airflow DAG runs @daily: a table not loaded for more than a day plus a
@@ -121,3 +134,33 @@ def add_freshness(health: pd.DataFrame, now: datetime) -> pd.DataFrame:
     ]
     out["freshness"] = [freshness_status(ts, now) for ts in out["last_loaded_at"]]
     return out
+
+
+def defect_trend_series(trend: pd.DataFrame) -> pd.DataFrame:
+    """Daily and 7-day defect rates in percent, indexed by day, ready to plot.
+
+    PostgreSQL NUMERIC values arrive as Decimal objects: they are converted
+    to floats here, and a null rate (no check that day) stays missing rather
+    than becoming 0.
+    """
+    series = pd.DataFrame(
+        {
+            "Taux du jour (%)": pd.to_numeric(trend["defect_rate"]) * 100,
+            "Taux sur 7 jours (%)": pd.to_numeric(trend["defect_rate_7d"]) * 100,
+        }
+    )
+    series.index = pd.to_datetime(trend["production_date"])
+    series.index.name = "Jour"
+    return series
+
+
+def flagged_for_review(review: pd.DataFrame) -> pd.DataFrame:
+    """Machine-days flagged by at least one method, furthest from the baseline first.
+
+    A missing z-score (baseline not computable) sorts last; IsolationForest
+    flags keep their place in that order.
+    """
+    flagged = review[review["flagged_by"].notna()].copy()
+    distance = pd.to_numeric(flagged["baseline_z_score"]).abs()
+    order = distance.sort_values(ascending=False, na_position="last").index
+    return flagged.loc[order].reset_index(drop=True)
