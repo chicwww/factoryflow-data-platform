@@ -41,3 +41,6 @@ data/processed/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Wiki generated locally by make wiki-preview
+.wiki-preview/

@@ -1,4 +1,4 @@
-.PHONY: setup start stop test lint dbt-build data-dictionary dashboard airflow-test clean
+.PHONY: setup start stop test lint dbt-build data-dictionary wiki-preview dashboard airflow-test clean
 
 setup: ## Install Python dependencies in a local virtual environment
 	python3 -m venv .venv
@@ -28,6 +28,9 @@ data-dictionary: ## Regenerate docs/data-dictionary.md from the dbt artifacts (r
 	. .venv/bin/activate && dbt docs generate --project-dir dbt --profiles-dir dbt
 	. .venv/bin/activate && python scripts/build_data_dictionary.py
 
+wiki-preview: ## Generate the GitHub wiki pages from docs/wiki/ into .wiki-preview/ (what the Wiki workflow publishes)
+	. .venv/bin/activate && python scripts/build_wiki.py .wiki-preview --repo chicwww/factoryflow-data-platform
+
 dashboard: ## Open the Streamlit dashboard on http://localhost:8501 (reads the marts only; run dbt-build first)
 	. .venv/bin/activate && streamlit run dashboard/app.py
 
@@ -41,5 +44,5 @@ airflow-test: ## Install Airflow 3.4.0 in .venv-airflow and run the DAG loading 
 	. .venv-airflow/bin/activate && pytest -v tests/test_airflow_dag.py
 
 clean: ## Remove caches, virtual environment, and Docker volumes
-	rm -rf .venv .venv-airflow .pytest_cache .ruff_cache
+	rm -rf .venv .venv-airflow .pytest_cache .ruff_cache .wiki-preview
 	docker compose down -v

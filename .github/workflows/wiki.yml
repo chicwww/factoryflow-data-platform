@@ -1,0 +1,70 @@
+# Publie docs/wiki/ dans le wiki GitHub du dépôt à chaque modification sur main.
+# docs/wiki/ reste la source : le wiki est régénéré et écrasé à chaque fois.
+#
+# Le wiki est un dépôt git séparé (<dépôt>.wiki.git). Il n'existe qu'après la
+# création d'une première page à la main dans l'onglet Wiki ; avant cela le
+# clonage échoue et le job s'arrête avec un message explicite.
+#
+# Sources vérifiées le 2026-12-06 :
+# https://docs.github.com/en/communities/documenting-your-project-with-wikis/adding-or-editing-wiki-pages
+#   (URL de clonage .wiki.git, première page créée sur GitHub avant le clonage)
+# https://github.com/Andrew-Chen-Wang/github-wiki-action
+#   (le GITHUB_TOKEN avec contents: write peut pousser dans le .wiki.git)
+# https://docs.github.com/en/actions/tutorials/authenticate-with-github_token
+# actions/checkout@v7 et actions/setup-python@v7 : voir ci.yml (vérifiés le 2026-11-27).
+name: Wiki
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/wiki/**
+      - src/factoryflow/wiki.py
+      - scripts/build_wiki.py
+      - .github/workflows/wiki.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Deux publications ne doivent pas pousser en même temps dans le wiki.
+concurrency:
+  group: wiki
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Cloner le wiki
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if ! git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.wiki.git" wiki; then
+            echo "::error title=Wiki non initialisé::Créer une première page dans l'onglet Wiki du dépôt, puis relancer ce workflow."
+            exit 1
+          fi
+
+      - name: Générer les pages
+        run: python scripts/build_wiki.py wiki --repo "${{ github.repository }}" --ref "${{ github.sha }}"
+
+      - name: Pousser si quelque chose a changé
+        working-directory: wiki
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Le wiki est déjà à jour."
+            exit 0
+          fi
+          git commit -m "Publie docs/wiki depuis ${SHA::7}"
+          git push
