@@ -7,75 +7,120 @@ models:
       views of the Streamlit dashboard (Phase 6). defect_rate is null when
       no quality checks exist for that machine-day, not 0 — the two are not
       the same thing.
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [production_day_id]
+      - type: check
+        expression: "defect_rate >= 0 and defect_rate <= 1"
     columns:
       - name: production_day_id
+        data_type: text
         description: Surrogate key (machine_id + production_date).
         tests:
           - unique
           - not_null
       - name: machine_id
+        data_type: text
         description: Machine the day belongs to.
         tests:
           - not_null
       - name: machine_type
+        data_type: text
         description: Machine family.
       - name: production_date
+        data_type: date
         description: Calendar day.
       - name: event_count
+        data_type: bigint
         description: Number of production events that day.
       - name: total_quantity
+        data_type: bigint
         description: Sum of quantity_produced; mixes units and kg when unit_inconsistency_count > 0.
       - name: checked_count
+        data_type: bigint
         description: Number of events that have a quality check.
       - name: fail_count
+        data_type: bigint
         description: Number of events whose quality check failed.
       - name: defect_rate
+        data_type: numeric
         description: fail_count / checked_count rounded to 4 decimals; null when checked_count is 0.
       - name: unit_inconsistency_count
+        data_type: bigint
         description: Number of events logged in kg instead of units.
 
   - name: mart_quality_summary
     description: One row per product code, aggregating pass/fail counts and defect rate.
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [product_code]
     columns:
       - name: product_code
+        data_type: text
         description: Code of the product.
         tests:
           - unique
           - not_null
       - name: total_checks
+        data_type: bigint
         description: Number of production events of this product that have a quality check.
       - name: pass_count
+        data_type: bigint
         description: Number of passed checks.
       - name: fail_count
+        data_type: bigint
         description: Number of failed checks.
       - name: defect_rate
+        data_type: numeric
         description: Null when total_checks is 0 — never silently treated as 0.
       - name: defect_dimension_count
+        data_type: bigint
         description: Failed checks with defect_type dimension.
       - name: defect_surface_finish_count
+        data_type: bigint
         description: Failed checks with defect_type surface_finish.
       - name: defect_assembly_count
+        data_type: bigint
         description: Failed checks with defect_type assembly.
       - name: defect_material_count
+        data_type: bigint
         description: Failed checks with defect_type material.
 
   - name: mart_machine_downtime
     description: One row per machine, aggregating maintenance event count and total downtime hours.
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [machine_id]
     columns:
       - name: machine_id
+        data_type: text
         description: Natural key for a machine.
         tests:
           - unique
           - not_null
       - name: machine_name
+        data_type: text
         description: Human-readable machine name.
       - name: machine_type
+        data_type: text
         description: Machine family.
       - name: maintenance_event_count
+        data_type: bigint
         description: Number of maintenance interventions; 0 for a machine never serviced.
       - name: total_downtime_hours
+        data_type: numeric
         description: Sum of duration_hours over all interventions; 0 for a machine never serviced.
       - name: last_maintenance_end
+        data_type: timestamp without time zone
         description: End time of the latest intervention; null for a machine never serviced.
 
   - name: mart_ingestion_health
@@ -83,39 +128,63 @@ models:
       One row per raw table. Loaded and quarantined row counts, rejection
       rate and the time of the latest load and rejection. Rows skipped as
       duplicates are not stored anywhere, so they are not counted here.
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [table_name]
+      - type: check
+        expression: "rejection_rate >= 0 and rejection_rate <= 1"
     columns:
       - name: table_name
+        data_type: text
         description: Raw table (machines, production_events, quality_checks, maintenance_events).
         tests:
           - unique
           - not_null
       - name: loaded_row_count
+        data_type: bigint
         description: Rows present in the raw table.
       - name: quarantined_row_count
+        data_type: bigint
         description: Rows rejected for this table; 0 when none was rejected.
       - name: rejection_rate
+        data_type: numeric
         description: >
           quarantined / (loaded + quarantined), rounded to 4 decimals; null
           when the table received no row at all.
       - name: last_loaded_at
+        data_type: timestamp with time zone
         description: Latest ingested_at in the raw table; null when it is empty.
       - name: last_quarantined_at
+        data_type: timestamp with time zone
         description: Latest quarantined_at for this table; null when nothing was rejected.
 
   - name: mart_quarantine_reasons
     description: One row per raw table and rejection reason, with the number of rejected rows.
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [table_name, reason]
     columns:
       - name: table_name
+        data_type: text
         description: Raw table the rejected rows were meant for.
         tests:
           - not_null
       - name: reason
+        data_type: text
         description: Reason for the rejection.
         tests:
           - not_null
       - name: quarantined_row_count
+        data_type: bigint
         description: Number of rows rejected for this reason.
       - name: last_quarantined_at
+        data_type: timestamp with time zone
         description: Latest rejection for this reason.
 
   - name: mart_defect_trend
@@ -124,25 +193,39 @@ models:
       the day's defect rate and the rate over the 7 calendar days ending
       that day. Both rates are weighted by the number of checks and are null
       when there is no check, never 0.
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [production_date]
     columns:
       - name: production_date
+        data_type: date
         description: Calendar day.
         tests:
           - unique
           - not_null
       - name: machine_count
+        data_type: bigint
         description: Number of machines that produced that day.
       - name: checked_count
+        data_type: numeric
         description: Number of checked production events that day.
       - name: fail_count
+        data_type: numeric
         description: Number of failed checks that day.
       - name: defect_rate
+        data_type: numeric
         description: fail_count / checked_count rounded to 4 decimals; null when checked_count is 0.
       - name: checked_count_7d
+        data_type: numeric
         description: Checked events over the 7 calendar days ending on production_date.
       - name: fail_count_7d
+        data_type: numeric
         description: Failed checks over the same 7 calendar days.
       - name: defect_rate_7d
+        data_type: numeric
         description: fail_count_7d / checked_count_7d rounded to 4 decimals; null when checked_count_7d is 0.
 
   - name: mart_anomaly_review
@@ -151,35 +234,53 @@ models:
       that day so that a person can review each flag. The flags are
       candidates from a statistical model, not confirmed incidents. Empty
       until scripts/score_anomalies.py has run and this model is rebuilt.
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [production_day_id]
     columns:
       - name: production_day_id
+        data_type: text
         description: Machine-day key (machine_id + production_date).
         tests:
           - unique
           - not_null
       - name: machine_id
+        data_type: text
         description: Machine the scored day belongs to.
       - name: machine_type
+        data_type: text
         description: Machine family; null when the machine-day is no longer in mart_production_daily (stale score).
       - name: production_date
+        data_type: date
         description: Scored calendar day.
       - name: total_quantity
+        data_type: integer
         description: total_quantity of the machine-day at scoring time.
       - name: baseline_mean
+        data_type: numeric
         description: Leave-one-out mean of the machine's other days, rounded to 1 decimal.
       - name: baseline_z_score
+        data_type: numeric
         description: Distance to the baseline in standard deviations, rounded to 2 decimals.
       - name: isolation_forest_score
+        data_type: numeric
         description: IsolationForest decision function rounded to 4 decimals; null when the model was skipped.
       - name: defect_rate
+        data_type: numeric
         description: Defect rate of the machine-day, from mart_production_daily.
       - name: unit_inconsistency_count
+        data_type: bigint
         description: Events of the machine-day logged in kg instead of units.
       - name: flagged_by
+        data_type: text
         description: Method that flagged the machine-day (baseline, isolation_forest or both); null when none did.
         tests:
           - accepted_values:
               arguments:
                 values: ["baseline", "isolation_forest", "both"]
       - name: scored_at
+        data_type: timestamp with time zone
         description: Timestamp of the latest scoring of this machine-day.
