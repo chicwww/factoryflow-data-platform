@@ -18,10 +18,12 @@ lint: ## Run Ruff static analysis and format check
 	. .venv/bin/activate && ruff check src tests scripts airflow dashboard
 	. .venv/bin/activate && ruff format --check src tests scripts airflow dashboard
 
-dbt-build: ## Load the sample data, build and test every dbt model, score anomalies, rebuild the anomaly mart (same steps as CI)
+dbt-build: ## Load the sample data, check source freshness, build and test every dbt model, score anomalies, rebuild the anomaly mart (same steps as CI)
 	. .venv/bin/activate && python scripts/ingest_sample_data.py
+	. .venv/bin/activate && dbt source freshness --project-dir dbt --profiles-dir dbt --select source:raw --exclude source:raw.anomaly_scores
 	. .venv/bin/activate && dbt build --project-dir dbt --profiles-dir dbt
 	. .venv/bin/activate && python scripts/score_anomalies.py
+	. .venv/bin/activate && dbt source freshness --project-dir dbt --profiles-dir dbt --select source:raw.anomaly_scores
 	. .venv/bin/activate && dbt build --project-dir dbt --profiles-dir dbt --select stg_anomaly_scores+
 
 data-dictionary: ## Regenerate docs/data-dictionary.md from the dbt artifacts (run dbt-build first)

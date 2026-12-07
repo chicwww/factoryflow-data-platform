@@ -107,8 +107,12 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python scripts/ingest_sample_data.py
       - run: dbt debug --project-dir dbt --profiles-dir dbt
+      # Fraîcheur des tables brutes juste après l'ingestion ; les scores
+      # d'anomalies n'existent qu'après la notation, ils sont vérifiés plus bas.
+      - run: dbt source freshness --project-dir dbt --profiles-dir dbt --select source:raw --exclude source:raw.anomaly_scores
       - run: dbt build --project-dir dbt --profiles-dir dbt
       - run: python scripts/score_anomalies.py
+      - run: dbt source freshness --project-dir dbt --profiles-dir dbt --select source:raw.anomaly_scores
       - run: dbt build --project-dir dbt --profiles-dir dbt --select stg_anomaly_scores+
       - run: dbt docs generate --project-dir dbt --profiles-dir dbt
       - run: python scripts/build_data_dictionary.py --check
