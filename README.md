@@ -48,26 +48,39 @@ See [`docs/architecture.md`](docs/architecture.md) for details, and
 dbt sources and models (type and meaning), generated from the dbt artifacts
 with `make data-dictionary` and checked in CI.
 
-## Installation
+## Run the demo in one command
+
+Requirements: Docker (with Compose v2), Python 3.12 or later, `make`.
 
 ```bash
-git clone <this-repo>
+git clone https://github.com/chicwww/factoryflow-data-platform.git
 cd factoryflow-data-platform
-cp .env.example .env
-make setup
+make demo
 ```
 
-## Running
+`make demo` starts PostgreSQL 16 with `docker compose up --wait`, waits
+until the project's credentials are accepted
+(`scripts/wait_for_postgres.py`), installs the Python dependencies in
+`.venv` if `requirements.txt` changed, then runs the same steps as the CI:
+ingestion of the sample data, source freshness, `dbt build` (models, tests
+and contracts), anomaly scoring, freshness of the scores, rebuild of the
+anomaly mart. Running it twice is safe: ingestion is idempotent and the
+dependencies are not reinstalled. Default credentials come from
+`docker-compose.yml` (local use only); override them with the `POSTGRES_*`
+environment variables. Already running PostgreSQL yourself? Use
+`make demo NO_DOCKER=1`.
+
+## Other commands
 
 ```bash
-make start                          # start local PostgreSQL (Airflow added in Phase 4)
-python scripts/generate_sample_data.py   # (re)generate data/sample/*.csv, seed=42
+make dashboard                      # Streamlit dashboard on http://localhost:8501 (after make demo)
 make test                           # run the test suite
-make stop                           # stop local services
-python scripts/ingest_sample_data.py      # apply schema + ingest into PostgreSQL (idempotent)
+make lint                           # Ruff checks
+make airflow-test                   # install Airflow 3.4.0 in .venv-airflow and test the DAG
+make data-dictionary                # regenerate docs/data-dictionary.md
+make stop                           # stop PostgreSQL
+python scripts/generate_sample_data.py   # (re)generate data/sample/*.csv, seed=42
 ```
-
-*(Ingestion, dbt, and orchestration commands will be added as those phases land.)*
 
 ## Tests
 

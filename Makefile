@@ -1,9 +1,27 @@
-.PHONY: setup start stop test lint dbt-build data-dictionary wiki-preview dashboard airflow-test clean
+.PHONY: demo setup start stop test lint dbt-build data-dictionary wiki-preview dashboard airflow-test clean
 
-setup: ## Install Python dependencies in a local virtual environment
+# Set NO_DOCKER=1 to run the demo against a PostgreSQL you already run
+# yourself (same POSTGRES_* variables as the pipeline).
+NO_DOCKER ?= 0
+
+demo: setup ## One command: start PostgreSQL, install dependencies if needed, run the whole pipeline with its checks (same steps as CI)
+ifeq ($(NO_DOCKER),0)
+	docker compose up -d --wait --wait-timeout 120 postgres
+endif
+	. .venv/bin/activate && python scripts/wait_for_postgres.py --timeout 60
+	$(MAKE) dbt-build
+	@echo ""
+	@echo "Demo ready: raw data ingested, sources fresh, marts built and tested, anomalies scored."
+	@echo "Open the dashboard with: make dashboard   (http://localhost:8501)"
+	@echo "Stop PostgreSQL with:    make stop"
+
+setup: .venv/.installed ## Install Python dependencies in a local virtual environment (only when requirements.txt changed)
+
+.venv/.installed: requirements.txt
 	python3 -m venv .venv
 	. .venv/bin/activate && pip install --upgrade pip
 	. .venv/bin/activate && pip install -r requirements.txt
+	touch $@
 
 start: ## Start local services defined in docker-compose.yml
 	docker compose up -d

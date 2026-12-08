@@ -6,11 +6,11 @@ External contributions are welcome for bug reports and documentation fixes.
 ## Development workflow
 
 1. Fork and clone the repository.
-2. Copy `.env.example` to `.env` and adjust values if needed.
-3. Run `make setup` to install dependencies.
-4. Run `make start` to bring up local services (PostgreSQL, Airflow).
-5. Run `make test` before opening a pull request.
-6. Run `make lint` to check code style (Ruff).
+2. Run `make demo` to start PostgreSQL, install dependencies and run the
+   whole pipeline once (defaults in `docker-compose.yml`, override them
+   with the `POSTGRES_*` environment variables).
+3. Run `make test` before opening a pull request.
+4. Run `make lint` to check code style (Ruff).
 
 ## Commit convention
 
