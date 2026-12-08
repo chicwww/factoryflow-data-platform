@@ -77,18 +77,26 @@ Two design rules are visible in the diagram:
 ### Orchestration (Airflow DAG `factoryflow_pipeline`)
 
 Task order as declared in `airflow/dags/factoryflow_pipeline.py`
-(`@daily`, 2 retries, 15 min timeout per task):
+(`@daily`, 15 min timeout per task, 2 retries except for the two freshness
+checks, which are not retried):
 
 ```mermaid
 flowchart LR
     T1["generate_or_detect_file"] --> T2["ingest_to_postgres"]
-    T2 --> T3["dbt_run"] --> T4["dbt_test"]
-    T4 --> T5["score_anomalies"] --> T6["dbt_build_anomaly_review"]
+    T2 --> F1["check_raw_freshness"] --> T3["dbt_run"] --> T4["dbt_test"]
+    T4 --> T5["score_anomalies"] --> F2["check_scores_freshness"]
+    F2 --> T6["dbt_build_anomaly_review"]
     T6 --> T7["publish_results<br/>(placeholder)"]
 
     classDef planned stroke-dasharray: 5 5
     class T7 planned
 ```
+
+`check_raw_freshness` and `check_scores_freshness` run
+`dbt source freshness` with the same selectors as CI and `make dbt-build`
+(thresholds declared in the dbt sources: warn after 26 h, error after
+48 h). Past the error threshold the task fails and the marts are not
+rebuilt from stale data.
 
 `publish_results` only logs a message for now. The dashboard
 (`dashboard/app.py`, skeleton since 2026-12-02) reads the marts only,
@@ -105,8 +113,8 @@ of the graph.
 
 Every push to `main` and every pull request runs
 `.github/workflows/ci.yml`: a `lint` job (Ruff) then a `tests` job that runs
-pytest against a PostgreSQL 16 service container. dbt is not yet built in CI
-(planned for day 10 of the roadmap).
+pytest against a PostgreSQL 16 service container, plus a `dbt` job (full
+build on an empty database) and an `airflow` job (DAG loading tests).
 
 ## Key trade-offs
 

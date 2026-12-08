@@ -1,8 +1,17 @@
 """FactoryFlow daily batch pipeline.
 
 Steps: detect or generate the day's raw data -> ingest into PostgreSQL ->
-dbt run -> dbt test -> score anomalies (baseline + IsolationForest) ->
-dbt build of the anomaly review mart -> publish.
+check raw source freshness -> dbt run -> dbt test -> score anomalies
+(baseline + IsolationForest) -> check score freshness -> dbt build of the
+anomaly review mart -> publish.
+
+Why freshness checks inside the DAG: a run can be green while serving old
+data if the ingestion silently received nothing. `dbt source freshness`
+compares the newest ingested_at (scored_at for the scores) with the
+thresholds declared in the dbt sources (warn 26 h, error 48 h) and fails
+the task past the error threshold. Same two checks, same order as CI and
+`make dbt-build`. These two tasks are not retried: waiting five minutes
+does not make the data any fresher.
 
 Why two dbt steps: mart_anomaly_review reads raw.anomaly_scores, which is
 written by the scoring step, which itself reads mart_production_daily. The
@@ -41,6 +50,8 @@ logger = logging.getLogger("factoryflow.airflow")
 # dbt selector: the staging view of raw.anomaly_scores and every model and
 # test downstream of it (the trailing + is dbt's descendant operator).
 ANOMALY_MODELS = "stg_anomaly_scores+"
+DBT_DIR = PROJECT_ROOT / "dbt"
+DBT_VENV = PROJECT_ROOT / ".venv-dbt"
 
 default_args = {
     "owner": "factoryflow",
@@ -109,6 +120,25 @@ def score_anomalies(**_context) -> dict:
         conn.close()
 
 
+def dbt_task(task_id: str, dbt_args: str, **kwargs) -> BashOperator:
+    """BashOperator running one dbt command from the project's dbt folder.
+
+    Activates .venv-dbt when it exists (dbt and Airflow pin conflicting
+    dependencies, so they can live in separate virtual environments).
+    """
+    return BashOperator(
+        task_id=task_id,
+        bash_command=(
+            "if [ -f {{ params.dbt_venv }}/bin/activate ]; then "
+            "source {{ params.dbt_venv }}/bin/activate; fi && "
+            "cd {{ params.dbt_dir }} && "
+            "DBT_PROFILES_DIR={{ params.dbt_dir }} dbt {{ params.dbt_args }}"
+        ),
+        params={"dbt_dir": str(DBT_DIR), "dbt_venv": str(DBT_VENV), "dbt_args": dbt_args},
+        **kwargs,
+    )
+
+
 def publish_results(**_context) -> None:
     logger.info(
         "publish_results: placeholder task. The Streamlit dashboard (Phase 6) will "
@@ -137,49 +167,20 @@ with DAG(
         op_kwargs={"ds": "{{ ds }}"},
     )
 
-    dbt_run = BashOperator(
-        task_id="dbt_run",
-        bash_command=(
-            "if [ -f {{ params.dbt_venv }}/bin/activate ]; then "
-            "source {{ params.dbt_venv }}/bin/activate; fi && "
-            "cd {{ params.dbt_dir }} && "
-            "DBT_PROFILES_DIR={{ params.dbt_dir }} dbt run --exclude {{ params.selector }}"
-        ),
-        params={
-            "dbt_dir": str(PROJECT_ROOT / "dbt"),
-            "dbt_venv": str(PROJECT_ROOT / ".venv-dbt"),
-            "selector": ANOMALY_MODELS,
-        },
+    check_raw_freshness = dbt_task(
+        "check_raw_freshness",
+        "source freshness --select source:raw --exclude source:raw.anomaly_scores",
+        retries=0,
     )
-
-    dbt_test = BashOperator(
-        task_id="dbt_test",
-        bash_command=(
-            "if [ -f {{ params.dbt_venv }}/bin/activate ]; then "
-            "source {{ params.dbt_venv }}/bin/activate; fi && "
-            "cd {{ params.dbt_dir }} && "
-            "DBT_PROFILES_DIR={{ params.dbt_dir }} dbt test --exclude {{ params.selector }}"
-        ),
-        params={
-            "dbt_dir": str(PROJECT_ROOT / "dbt"),
-            "dbt_venv": str(PROJECT_ROOT / ".venv-dbt"),
-            "selector": ANOMALY_MODELS,
-        },
+    dbt_run = dbt_task("dbt_run", f"run --exclude {ANOMALY_MODELS}")
+    dbt_test = dbt_task("dbt_test", f"test --exclude {ANOMALY_MODELS}")
+    check_scores_freshness = dbt_task(
+        "check_scores_freshness",
+        "source freshness --select source:raw.anomaly_scores",
+        retries=0,
     )
-
-    dbt_build_anomaly_review = BashOperator(
-        task_id="dbt_build_anomaly_review",
-        bash_command=(
-            "if [ -f {{ params.dbt_venv }}/bin/activate ]; then "
-            "source {{ params.dbt_venv }}/bin/activate; fi && "
-            "cd {{ params.dbt_dir }} && "
-            "DBT_PROFILES_DIR={{ params.dbt_dir }} dbt build --select {{ params.selector }}"
-        ),
-        params={
-            "dbt_dir": str(PROJECT_ROOT / "dbt"),
-            "dbt_venv": str(PROJECT_ROOT / ".venv-dbt"),
-            "selector": ANOMALY_MODELS,
-        },
+    dbt_build_anomaly_review = dbt_task(
+        "dbt_build_anomaly_review", f"build --select {ANOMALY_MODELS}"
     )
 
     score = PythonOperator(task_id="score_anomalies", python_callable=score_anomalies)
@@ -188,9 +189,11 @@ with DAG(
     (
         generate_or_detect
         >> ingest
+        >> check_raw_freshness
         >> dbt_run
         >> dbt_test
         >> score
+        >> check_scores_freshness
         >> dbt_build_anomaly_review
         >> publish
     )
