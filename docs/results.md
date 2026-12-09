@@ -2,6 +2,101 @@
 
 Numbers below are from actual runs, not estimates.
 
+## Current reproducible measures (2026-12-09)
+
+These figures replace the older counts below when they disagree. Anyone can
+reproduce them with one command once PostgreSQL is running:
+
+```bash
+make measure            # rerun the pipeline, print durations, dbt nodes, volumes, pytest
+python scripts/measure_pipeline.py --reset --pytest   # same, on an emptied database
+```
+
+`scripts/measure_pipeline.py` runs the six steps of `make dbt-build` in
+order and times each one (wall clock). dbt node counts come from
+`dbt/target/run_results.json`, read after each of the two `dbt build`
+calls, because the second call rewrites that file (observed locally: it
+then holds only the 8 nodes of `stg_anomaly_scores+`). pytest totals come
+from a JUnit XML report (`--junit-xml`). The CI `demo` job runs the same
+script after `make demo` and writes the tables to the job summary of each
+run.
+
+### Local runs
+
+Environment: commit 170deff, Python 3.13.18, PostgreSQL 16.15 (Ubuntu
+package, not Docker), Linux x86_64, 2 CPUs, `data/sample` (seed 42).
+
+| Step | Run 1, empty database (s) | Run 2, rerun (s) |
+|---|---|---|
+| ingest_sample_data | 0.2 | 0.1 |
+| freshness raw | 2.6 | 2.6 |
+| dbt build | 5.4 | 5.0 |
+| score_anomalies | 0.1 | 0.1 |
+| freshness scores | 2.6 | 2.4 |
+| dbt build scores+ | 3.1 | 2.7 |
+| **Total** | **14.0** | **12.9** |
+
+dbt nodes, both builds added together, identical in both runs: 17 models
+built (`success`), 78 data tests passed (`pass`), 0 warning, 0 error. The
+second build only rebuilds `stg_anomaly_scores` and `mart_anomaly_review`
+and their 6 tests, so they are counted twice.
+
+Row counts after each run (identical in run 1 and run 2, so the rerun adds
+nothing: ingestion is idempotent and the marts are rebuilt, not appended):
+
+| Table | Rows |
+|---|---|
+| raw.machines | 5 |
+| raw.production_events | 290 |
+| raw.quality_checks | 250 |
+| raw.maintenance_events | 5 |
+| raw.quarantine | 19 |
+| raw.anomaly_scores | 15 |
+| public_marts.mart_anomaly_review | 15 |
+| public_marts.mart_defect_trend | 3 |
+| public_marts.mart_ingestion_health | 4 |
+| public_marts.mart_machine_downtime | 5 |
+| public_marts.mart_production_daily | 15 |
+| public_marts.mart_quality_summary | 4 |
+| public_marts.mart_quarantine_reasons | 3 |
+
+Reconciliation with the source files: `production_events.csv` has 305
+rows = 290 inserted + 5 resent duplicates skipped + 10 quarantined (9
+corrupted timestamps, 1 quantity <= 0). `quality_checks.csv` has 259 rows
+= 250 inserted + 9 quarantined (unknown `production_event_id`). The Phase 2
+table further down was measured on an earlier version of the sample, before
+it was regenerated on 2026-11-27 and before the quantity rule existed,
+which is why its counts differ.
+
+pytest (full suite, run 1 and run 2): 65 tests, 62 passed, 3 skipped, 0
+failure. The 3 skips are expected outside CI: the Airflow DAG test needs
+the separate Airflow environment, and two tests need the marts built in the
+`factoryflow_test` database.
+
+### Where the time goes
+
+About 10 of the 13 seconds are dbt start-up, not data work. Measured on
+the same machine: `dbt parse` alone takes 2.3 to 2.4 s (three runs), and
+`run_results.json` reports `elapsed_time` = 2.6 s for a full `dbt build`
+whose wall clock is about 5 s. The pipeline calls dbt four times. Ingestion
+and scoring take 0.1 to 0.2 s each at this volume (about 600 rows). These
+numbers say nothing about larger volumes: the sample is small on purpose,
+and scaling is the subject of the Spark project planned next.
+
+### CI run
+
+CI run no. 24 (commit 170deff, GitHub-hosted `ubuntu-latest`, Python
+3.12.16, PostgreSQL 16.16 in Docker), `demo` job, third run on the same
+database after two `make demo`: total 14.0 s (ingest 0.2, freshness raw
+2.9, dbt build 4.9, scoring 0.1, freshness scores 2.8, dbt build scores+
+3.2). Same dbt counts (17 models, 78 tests passed) and exactly the same row
+counts as the local runs. All five CI jobs passed:
+https://github.com/chicwww/factoryflow-data-platform/actions/runs/48396818911
+
+Limits: one run per environment, so no spread or median yet; wall clock
+includes Python and dbt start-up; the CI machine is shared and its timing
+varies from run to run.
+
 ## Phase 1 — Synthetic data generator
 
 - `pytest tests/test_generator.py`: 8/8 passed.

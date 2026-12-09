@@ -78,27 +78,30 @@ make test                           # run the test suite
 make lint                           # Ruff checks
 make airflow-test                   # install Airflow 3.4.0 in .venv-airflow and test the DAG
 make data-dictionary                # regenerate docs/data-dictionary.md
+make measure                        # rerun the pipeline and print measured durations and volumes
 make stop                           # stop PostgreSQL
 python scripts/generate_sample_data.py   # (re)generate data/sample/*.csv, seed=42
 ```
 
 ## Tests
 
-Run with `make test`. As of Phase 1: **8/8 tests passing**, covering
-generator reproducibility (identical output for a fixed seed across all four
-tables), differing output for a different seed, expected row counts, and the
-intentionally-injected data-quality issues (orphan foreign keys, mixed
-units) used by later phases.
+Run with `make test`. Measured on 2026-12-09: 65 tests, 62 passed and 3
+skipped outside CI (the Airflow DAG test needs its own environment, two
+tests need the marts built in the test database), 0 failure. dbt adds 78
+data tests on the marts (`make dbt-build`).
 
 ## Results
 
-- Sample dataset (seed=42, 3 days, 5 machines, 20 events/machine/day):
-  5 machines, 305 production events (includes ~2% intentional duplicates),
-  261 quality checks (~85% coverage by design, plus a few intentional
-  orphan records), 5 maintenance events.
-- Full benchmark numbers (ingestion throughput, dbt test pass rate, etc.)
-  will be recorded in `docs/results.md` starting in Phase 2, once there is
-  a pipeline to measure.
+Measured with `make measure` on the synthetic sample (seed 42, 3 days,
+5 machines); details, CI figures and limits in
+[docs/results.md](docs/results.md):
+
+- Full pipeline (ingestion, freshness checks, two dbt builds, scoring):
+  about 13 to 14 s, locally and in CI. About 10 s of it is dbt start-up,
+  the data work itself takes well under a second at this volume.
+- Volumes: 305 production events in the file, 290 loaded, 5 duplicates
+  skipped, 10 quarantined; 259 quality checks, 250 loaded, 9 quarantined.
+- A rerun on the same database changes no row count (idempotent ingestion).
 
 ## Screenshots
 
