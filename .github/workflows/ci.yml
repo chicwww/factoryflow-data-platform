@@ -152,5 +152,12 @@ jobs:
           cache: pip
       - run: make demo
       - run: make demo
+      # Mesures de la relance (durées par étape, nœuds dbt, volumes), ajoutées
+      # au résumé du job sur la page de l'exécution. GITHUB_STEP_SUMMARY
+      # vérifié le 2026-12-09 :
+      # https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands
+      - run: >-
+          . .venv/bin/activate &&
+          python scripts/measure_pipeline.py --title "CI demo job, third run" --github-summary
       - if: always()
         run: docker compose logs postgres

@@ -1,4 +1,4 @@
-.PHONY: demo setup start stop test lint dbt-build data-dictionary wiki-preview dashboard airflow-test clean
+.PHONY: demo setup start stop test lint dbt-build measure data-dictionary wiki-preview dashboard airflow-test clean
 
 # Set NO_DOCKER=1 to run the demo against a PostgreSQL you already run
 # yourself (same POSTGRES_* variables as the pipeline).
@@ -43,6 +43,9 @@ dbt-build: ## Load the sample data, check source freshness, build and test every
 	. .venv/bin/activate && python scripts/score_anomalies.py
 	. .venv/bin/activate && dbt source freshness --project-dir dbt --profiles-dir dbt --select source:raw.anomaly_scores
 	. .venv/bin/activate && dbt build --project-dir dbt --profiles-dir dbt --select stg_anomaly_scores+
+
+measure: ## Run the pipeline again and print measured durations, dbt node counts, row counts and pytest totals (docs/results.md)
+	. .venv/bin/activate && python scripts/measure_pipeline.py --pytest
 
 data-dictionary: ## Regenerate docs/data-dictionary.md from the dbt artifacts (run dbt-build first)
 	. .venv/bin/activate && dbt docs generate --project-dir dbt --profiles-dir dbt
