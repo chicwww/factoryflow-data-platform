@@ -69,7 +69,15 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
-      - run: pytest -v
+      # Couverture par branches de src/factoryflow : tableau dans le journal,
+      # puis tableau Markdown ajouté au résumé de l'exécution. Le job échoue
+      # sous le seuil fail_under de pyproject.toml. Rapports term-missing et
+      # markdown-append vérifiés le 2026-12-11 :
+      # https://pytest-cov.readthedocs.io/en/stable/config.html
+      - run: >-
+          pytest -v --cov
+          --cov-report=term-missing:skip-covered
+          --cov-report=markdown-append:"$GITHUB_STEP_SUMMARY"
 
   # Chaîne complète sur une base vierge : ingestion de l'échantillon, puis
   # dbt build (modèles et tests de données dans l'ordre du graphe), notation

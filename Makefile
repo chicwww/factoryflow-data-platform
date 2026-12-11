@@ -1,4 +1,4 @@
-.PHONY: demo setup start stop test lint dbt-build measure data-dictionary wiki-preview dashboard airflow-test clean
+.PHONY: demo setup start stop test coverage lint dbt-build measure data-dictionary wiki-preview dashboard airflow-test clean
 
 # Set NO_DOCKER=1 to run the demo against a PostgreSQL you already run
 # yourself (same POSTGRES_* variables as the pipeline).
@@ -31,6 +31,9 @@ stop: ## Stop local services
 
 test: ## Run the Python test suite
 	. .venv/bin/activate && pytest -v
+
+coverage: ## Run the Python test suite with branch coverage of src/factoryflow (fails under the threshold in pyproject.toml)
+	. .venv/bin/activate && pytest --cov --cov-report=term-missing:skip-covered
 
 lint: ## Run Ruff static analysis and format check
 	. .venv/bin/activate && ruff check src tests scripts airflow dashboard
@@ -67,5 +70,5 @@ airflow-test: ## Install Airflow 3.4.0 in .venv-airflow and run the DAG loading 
 	. .venv-airflow/bin/activate && pytest -v tests/test_airflow_dag.py
 
 clean: ## Remove caches, virtual environment, and Docker volumes
-	rm -rf .venv .venv-airflow .pytest_cache .ruff_cache .wiki-preview
+	rm -rf .venv .venv-airflow .pytest_cache .ruff_cache .wiki-preview .coverage
 	docker compose down -v

@@ -44,3 +44,9 @@ data/processed/
 
 # Wiki generated locally by make wiki-preview
 .wiki-preview/
+
+# Couverture des tests
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/

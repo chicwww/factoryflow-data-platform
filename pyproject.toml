@@ -15,3 +15,19 @@ select = ["E", "F", "I", "UP"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+# Couverture des tests (coverage.py, lue par pytest-cov quand on passe --cov).
+# Clés vérifiées le 2026-12-11 : https://coverage.readthedocs.io/en/latest/config.html
+# et https://pytest-cov.readthedocs.io/en/stable/config.html
+# Seul le paquet src/factoryflow est mesuré : les scripts, le DAG et le
+# tableau de bord sont testés autrement (jobs dbt, airflow et demo).
+[tool.coverage.run]
+source = ["src/factoryflow"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+precision = 1
+# Seuil plancher : un peu sous la mesure du jour pour absorber les petites
+# variations, et relevé à la main quand de nouveaux tests le permettent.
+fail_under = 88

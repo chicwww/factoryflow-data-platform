@@ -4,6 +4,10 @@
 # before being pinned here.
 
 pytest==8.3.4
+# Couverture des tests (job CI « tests » et make coverage). Version vérifiée
+# le 2026-12-11 : https://pytest-cov.readthedocs.io/en/latest/changelog.html
+# (7.1.0 du 2026-03-21) ; installe coverage.py (7.18.0 ce jour-là).
+pytest-cov==7.1.0
 ruff==0.9.4
 psycopg2-binary==2.9.12
 # dbt-postgres n'épingle pas dbt-core (>=1.8.0rc1) : sans épinglage explicite,
