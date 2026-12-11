@@ -75,6 +75,7 @@ environment variables. Already running PostgreSQL yourself? Use
 ```bash
 make dashboard                      # Streamlit dashboard on http://localhost:8501 (after make demo)
 make test                           # run the test suite
+make coverage                       # same suite with branch coverage of src/factoryflow (fails under 92 %)
 make lint                           # Ruff checks
 make airflow-test                   # install Airflow 3.4.0 in .venv-airflow and test the DAG
 make data-dictionary                # regenerate docs/data-dictionary.md
@@ -85,10 +86,16 @@ python scripts/generate_sample_data.py   # (re)generate data/sample/*.csv, seed=
 
 ## Tests
 
-Run with `make test`. Measured on 2026-12-09: 65 tests, 62 passed and 3
+Run with `make test`. Measured on 2026-12-11: 71 tests, 68 passed and 3
 skipped outside CI (the Airflow DAG test needs its own environment, two
 tests need the marts built in the test database), 0 failure. dbt adds 78
 data tests on the marts (`make dbt-build`).
+
+Coverage (`make coverage`, pytest-cov, lines and branches of
+`src/factoryflow`): 94.7 % measured locally on 2026-12-11. The CI `tests`
+job fails under 92 % and adds the coverage table to the run summary.
+`scoring.py` is the least covered module (73.8 %) because its database
+path is tested in the `dbt` job, which does not measure coverage.
 
 ## Results
 
