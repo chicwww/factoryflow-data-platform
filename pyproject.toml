@@ -30,4 +30,4 @@ show_missing = true
 precision = 1
 # Seuil plancher : un peu sous la mesure du jour pour absorber les petites
 # variations, et relevé à la main quand de nouveaux tests le permettent.
-fail_under = 88
+fail_under = 92
