@@ -26,6 +26,9 @@ overstating what a model actually knows?
 
 See [`docs/architecture.md`](docs/architecture.md) for the full diagram and
 trade-off table.
+The technical choices and their trade-offs are recorded as ADRs in
+[`docs/decisions/`](docs/decisions/README.md) (PostgreSQL, anomaly
+baseline, Airflow, Streamlit).
 
 ## Technologies
 
