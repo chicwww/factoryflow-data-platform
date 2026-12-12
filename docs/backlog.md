@@ -50,6 +50,7 @@ Two real bugs found and fixed while building this phase:
 ## Phase 6 — Dashboard
 - [x] Streamlit dashboard reads only from marts (not raw tables) — skeleton on 2026-12-02, enforced by `tests/test_dashboard_data.py`
 - [ ] Shows freshness, volumes, rejects, defect rate, trends, anomalies
+- [ ] Cache the mart queries with `st.cache_data` and a `ttl` (each reload re-reads the seven marts today, see ADR 0005)
 
 ## Phase 7 — CI, documentation, demo
 - [ ] GitHub Actions CI passes on a clean environment
