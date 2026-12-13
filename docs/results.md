@@ -2,6 +2,36 @@
 
 Numbers below are from actual runs, not estimates.
 
+## Latest rerun (2026-12-13)
+
+Same command as below, `python scripts/measure_pipeline.py --reset
+--pytest`, on an emptied database. Environment: commit 205311d, Python
+3.13.18, PostgreSQL 16.15 (Ubuntu package, not Docker), Linux x86_64.
+
+| Step | Seconds |
+|---|---|
+| ingest_sample_data | 0.2 |
+| freshness raw | 4.1 |
+| dbt build | 6.2 |
+| score_anomalies | 0.1 |
+| freshness scores | 2.6 |
+| dbt build scores+ | 2.8 |
+| **Total** | **16.0** |
+
+dbt: 17 models built, 78 data tests passed, 0 warning, 0 error. Row counts
+identical to the 2026-12-09 table below (290 production events, 250
+quality checks, 19 quarantined rows, 15 anomaly scores, 7 marts).
+
+pytest: 89 tests, 86 passed, 3 skipped, 0 failure (the suite grew by the
+ADR tests added on 2026-12-12). Coverage of `src/factoryflow` with
+`pytest --cov` (lines and branches): 94.7 %, `scoring.py` 73.8 %.
+
+The total is 2 s slower than on 2026-12-09 (14.0 s), mostly in the first
+`dbt source freshness` (4.1 s against 2.6 s). During this run dbt tried
+four times to send its anonymous usage statistics to a host that the
+session's network refuses, which may explain part of the gap; this was
+not measured separately. Still one run, so no spread.
+
 ## Current reproducible measures (2026-12-09)
 
 These figures replace the older counts below when they disagree. Anyone can
