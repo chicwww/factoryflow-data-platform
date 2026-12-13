@@ -26,6 +26,11 @@ pytest: 89 tests, 86 passed, 3 skipped, 0 failure (the suite grew by the
 ADR tests added on 2026-12-12). Coverage of `src/factoryflow` with
 `pytest --cov` (lines and branches): 94.7 %, `scoring.py` 73.8 %.
 
+Same day, after adding `tests/test_readme.py` (39 tests that check the
+README against the repository and this file): 128 tests, 125 passed, 3
+skipped, 0 failure; coverage unchanged at 94.7 % (the new tests read
+Markdown files only).
+
 The total is 2 s slower than on 2026-12-09 (14.0 s), mostly in the first
 `dbt source freshness` (4.1 s against 2.6 s). During this run dbt tried
 four times to send its anonymous usage statistics to a host that the
