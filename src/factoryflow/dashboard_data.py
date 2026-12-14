@@ -64,6 +64,11 @@ MART_QUERIES: dict[str, str] = {
 # two-hour margin has missed at least one run.
 MAX_DATA_AGE = timedelta(hours=26)
 
+# The marts change once a day (DAG @daily). The dashboard caches them for ten
+# minutes: a reload or a click no longer re-reads the seven marts, and a new
+# DAG run shows up at most ten minutes late. See ADR 0005.
+MARTS_CACHE_TTL = timedelta(minutes=10)
+
 
 class MartsNotBuiltError(RuntimeError):
     """Raised when a mart table does not exist yet (dbt build has not run)."""
@@ -81,6 +86,18 @@ def load_mart(conn, name: str) -> pd.DataFrame:
             raise MartsNotBuiltError(f"{MARTS_SCHEMA}.{name} is missing: run dbt build") from exc
         columns = [col.name for col in cur.description]
         return pd.DataFrame(cur.fetchall(), columns=columns)
+
+
+def load_marts(conn) -> dict[str, pd.DataFrame]:
+    """Read every mart listed in MART_QUERIES, in the same order, over one connection."""
+    return {name: load_mart(conn, name) for name in MART_QUERIES}
+
+
+def cache_key(env: dict[str, str]) -> str:
+    """Identify the database the dashboard reads, so two databases never share a cache entry."""
+    host = env.get("POSTGRES_HOST", "localhost")
+    port = env.get("POSTGRES_PORT", "5432")
+    return f"{host}:{port}/{env.get('POSTGRES_DB', 'factoryflow')}"
 
 
 @dataclass(frozen=True)

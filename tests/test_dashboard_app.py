@@ -6,11 +6,17 @@ The last one needs `dbt build` against factoryflow_test (done in the CI
 """
 
 import os
+import sys
 from pathlib import Path
 
 import psycopg2
 import pytest
+import streamlit as st
 from streamlit.testing.v1 import AppTest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
+import factoryflow.ingest  # noqa: E402
 
 APP = str(Path(__file__).resolve().parent.parent / "dashboard" / "app.py")
 DB_ENV = {
@@ -76,3 +82,36 @@ def test_dashboard_shows_the_marts_when_they_are_built(monkeypatch):
     assert int(at.metric[labels.index("Lignes en quarantaine")].value) > 0
     # make dbt-build and the CI dbt job score the anomalies before this test.
     assert "Journées-machines signalées" in labels
+
+
+def _count_connections(monkeypatch) -> list[int]:
+    """Replace get_connection by a wrapper that records each call, after emptying the cache."""
+    calls: list[int] = []
+    real = factoryflow.ingest.get_connection
+
+    def counting():
+        calls.append(1)
+        return real()
+
+    monkeypatch.setattr(factoryflow.ingest, "get_connection", counting)
+    st.cache_data.clear()
+    return calls
+
+
+def test_dashboard_reads_the_marts_once_then_serves_them_from_the_cache(monkeypatch):
+    if not _marts_built():
+        pytest.skip("run `make dbt-build` against factoryflow_test to build the marts first")
+    calls = _count_connections(monkeypatch)
+    first = _run_app(monkeypatch)
+    second = first.run()  # a rerun, as when the user clicks or reloads
+    assert not second.exception and not second.error
+    assert len(calls) == 1
+    assert [m.value for m in second.metric] == [m.value for m in first.metric]
+
+
+def test_dashboard_does_not_cache_a_failed_read(monkeypatch):
+    calls = _count_connections(monkeypatch)
+    at = _run_app(monkeypatch, POSTGRES_PORT="1")
+    at.run()
+    assert "injoignable" in at.error[0].value
+    assert len(calls) == 2  # the second run tried again instead of reusing the failure

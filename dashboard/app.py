@@ -6,23 +6,26 @@ Portfolio project on synthetic data: the figures describe the generated
 sample, not a real factory.
 """
 
+import os
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pandas as pd
 import psycopg2
 import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from factoryflow.dashboard_data import (  # noqa: E402
-    MART_QUERIES,
+    MARTS_CACHE_TTL,
     MAX_DATA_AGE,
     MartsNotBuiltError,
     add_freshness,
+    cache_key,
     defect_trend_series,
     flagged_for_review,
-    load_mart,
+    load_marts,
     summarize_production,
 )
 from factoryflow.ingest import get_connection  # noqa: E402
@@ -33,19 +36,28 @@ st.caption(
     "Projet de portfolio. Données synthétiques générées par le dépôt, lues dans les marts dbt."
 )
 
-try:
+
+@st.cache_data(ttl=MARTS_CACHE_TTL, show_spinner="Lecture des marts…")
+def read_marts(database: str) -> dict[str, pd.DataFrame]:
+    """Read the marts at most once per MARTS_CACHE_TTL; `database` only keys the cache."""
     conn = get_connection()
+    try:
+        return load_marts(conn)
+    finally:
+        conn.close()
+
+
+try:
+    marts = read_marts(cache_key(os.environ))
 except psycopg2.OperationalError:
     st.error("PostgreSQL est injoignable. Lancez `make start` puis rechargez la page.")
     st.stop()
-
-try:
-    marts = {name: load_mart(conn, name) for name in MART_QUERIES}
 except MartsNotBuiltError:
     st.warning("Les marts ne sont pas encore construits. Lancez `make dbt-build`.")
     st.stop()
-finally:
-    conn.close()
+
+minutes = MARTS_CACHE_TTL.total_seconds() / 60
+st.caption(f"Marts relus au plus toutes les {minutes:.0f} minutes (cache du tableau de bord).")
 
 summary = summarize_production(marts["mart_production_daily"])
 kpis = st.columns(4)

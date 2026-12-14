@@ -11,14 +11,19 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
+import factoryflow.dashboard_data as dashboard_data  # noqa: E402
 from factoryflow.dashboard_data import (  # noqa: E402
     MART_QUERIES,
+    MARTS_CACHE_TTL,
     MARTS_SCHEMA,
+    MAX_DATA_AGE,
     add_freshness,
+    cache_key,
     defect_trend_series,
     flagged_for_review,
     freshness_status,
     load_mart,
+    load_marts,
     summarize_production,
 )
 
@@ -121,3 +126,22 @@ def test_flagged_for_review_keeps_flags_only_furthest_first():
 def test_flagged_for_review_of_an_unscored_mart():
     empty = pd.DataFrame(columns=["machine_id", "baseline_z_score", "flagged_by"])
     assert flagged_for_review(empty).empty
+
+
+def test_load_marts_reads_every_mart_in_the_declared_order(monkeypatch):
+    monkeypatch.setattr(dashboard_data, "load_mart", lambda conn, name: f"{conn}:{name}")
+    marts = load_marts("conn")
+    assert list(marts) == list(MART_QUERIES)
+    assert marts["mart_defect_trend"] == "conn:mart_defect_trend"
+
+
+def test_cache_key_separates_databases_and_uses_the_connection_defaults():
+    assert cache_key({}) == "localhost:5432/factoryflow"
+    test_db = {"POSTGRES_HOST": "db", "POSTGRES_PORT": "5433", "POSTGRES_DB": "factoryflow_test"}
+    assert cache_key(test_db) == "db:5433/factoryflow_test"
+    assert cache_key({"POSTGRES_DB": "a"}) != cache_key({"POSTGRES_DB": "b"})
+
+
+def test_cache_ttl_is_shorter_than_the_daily_schedule():
+    # A cache longer than the freshness limit would hide a late load.
+    assert timedelta(0) < MARTS_CACHE_TTL < MAX_DATA_AGE

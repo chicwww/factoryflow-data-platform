@@ -44,9 +44,12 @@ Build the demo dashboard with Streamlit, pinned in `requirements.txt`
 
 ## Consequences
 - Streamlit re-executes the whole script from top to bottom on every
-  interaction. The page has no widgets today, but each reload queries the
-  seven marts again: `st.cache_data` (with a `ttl`) is not used yet. Fine
-  for a local demo on a few hundred rows; to add before any shared use.
+  interaction. Since 2026-12-14 the seven marts are read through
+  `st.cache_data` with `ttl=10 min` (`MARTS_CACHE_TTL`), keyed by the
+  database: a reload or a click reuses the cached copy, a failed read is
+  not cached (checked by `tests/test_dashboard_app.py`). Cost: a new DAG
+  run appears up to ten minutes late, and the freshness labels are computed
+  from data that may be ten minutes old.
 - No authentication, no access control: the page is meant to run on
   `localhost` only.
 - Layout options are limited compared to a BI tool; good enough for a demo,
@@ -58,5 +61,6 @@ Build the demo dashboard with Streamlit, pinned in `requirements.txt`
 Read on 2026-12-12.
 - [Streamlit documentation, App model summary (script rerun on each interaction)](https://docs.streamlit.io/get-started/fundamentals/summary)
 - [Streamlit documentation, Caching overview (st.cache_data, ttl)](https://docs.streamlit.io/develop/concepts/architecture/caching)
+- [Streamlit documentation, st.cache_data (ttl, clear, copies, global scope), read on 2026-12-14](https://docs.streamlit.io/develop/api-reference/caching-and-state/st.cache_data)
 - [Streamlit documentation, st.testing.v1.AppTest](https://docs.streamlit.io/develop/api-reference/app-testing/st.testing.v1.AppTest)
 - [Streamlit release notes 2026 (version 1.67.0 pinned in the project)](https://docs.streamlit.io/develop/quick-reference/release-notes/2026)

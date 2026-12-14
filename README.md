@@ -204,7 +204,8 @@ docs/              architecture, decisions, data dictionary, results, wiki pages
   include Python and dbt start-up.
 - **Duplicates skipped at ingestion are not stored**, so the dashboard
   cannot count them yet (a batch log is in the backlog).
-- **Dashboard queries are not cached** (`st.cache_data` is in the backlog).
+- **Dashboard cache**: the marts are cached for ten minutes
+  (`st.cache_data`), so a new DAG run can appear up to ten minutes late.
 - **Wiki publication**: the workflow that copies `docs/wiki/` to the
   GitHub wiki is ready, but the wiki has not been initialised yet, so the
   publication is still to be confirmed.

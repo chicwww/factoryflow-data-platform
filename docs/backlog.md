@@ -1,6 +1,6 @@
 # Backlog — FactoryFlow Data Platform
 
-Status (2026-12-13): Phases 1 to 5 complete; Phase 6 (dashboard) complete except query caching; Phase 7 (CI, documentation, demo) complete except the wiki publication, which waits for the GitHub wiki to be initialised.
+Status (2026-12-14): Phases 1 to 5 complete; Phase 6 (dashboard) complete; Phase 7 (CI, documentation, demo) complete except the wiki publication, which waits for the GitHub wiki to be initialised.
 
 ## Phase 1 — Initialization & synthetic data — COMPLETE
 **Acceptance criteria**
@@ -50,7 +50,7 @@ Two real bugs found and fixed while building this phase:
 ## Phase 6 — Dashboard
 - [x] Streamlit dashboard reads only from marts (not raw tables) — skeleton on 2026-12-02, enforced by `tests/test_dashboard_data.py`
 - [x] Shows freshness, volumes, rejects, defect rate, trends, anomalies (2026-12-04 and 2026-12-05)
-- [ ] Cache the mart queries with `st.cache_data` and a `ttl` (each reload re-reads the seven marts today, see ADR 0005)
+- [x] Cache the mart queries with `st.cache_data` and a `ttl` of ten minutes, keyed by database; failed reads are not cached (2026-12-14, see ADR 0005)
 
 ## Phase 7 — CI, documentation, demo
 - [x] GitHub Actions CI passes on a clean environment (five jobs, green since 2026-11-27)
