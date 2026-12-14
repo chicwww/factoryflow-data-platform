@@ -218,6 +218,8 @@ docs/              architecture, decisions, data dictionary, results, wiki pages
 - [docs/results.md](docs/results.md): measures and how to reproduce them
 - [docs/wiki/](docs/wiki/): one page per day of work, what was built and why
 - [docs/backlog.md](docs/backlog.md): what is done and what remains
+- [docs/bilan.md](docs/bilan.md): project review in French (skills shown, results, bugs found, limits)
+- [docs/entretien.md](docs/entretien.md): interview preparation in French, each answer tied to a file
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to work on the project
 
 ## License

@@ -2,6 +2,15 @@
 
 Numbers below are from actual runs, not estimates.
 
+## Test suite (2026-12-14)
+
+After adding the dashboard cache tests, commit 50afc94, Python 3.13.18,
+PostgreSQL 16.15, marts built in `factoryflow_test` with `make dbt-build`
+before the run: `pytest --cov` gives 133 tests, 131 passed, 2 skipped, 0
+failure. Skipped: the Airflow DAG test (no Airflow in this environment)
+and one scoring test that only runs on a database without marts. Branch
+coverage of `src/factoryflow`: 97.1 %. The pipeline was not re-timed.
+
 ## Latest rerun (2026-12-13)
 
 Same command as below, `python scripts/measure_pipeline.py --reset
