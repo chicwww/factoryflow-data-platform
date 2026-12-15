@@ -18,6 +18,8 @@ Légende : `[x]` fait (date réelle du travail), `[ ]` à faire.
   tâche planifiée n'a jamais rien publié. Ces jours ne sont pas rattrapés
   rétroactivement ; leur contenu est déjà réparti dans les jours suivants.
 - Jour 7 : rattrapé le 27 nov. 2026, en même temps que le jour 8.
+- À partir du jour 26 : `lakehouse-spark-medallion` est développé dans le sous-dossier du même nom de ce dépôt tant que
+  le dépôt dédié n'existe pas (dépôt à créer par Francisca).
 
 ## Jours 1-25 — finir `factoryflow-data-platform`
 
@@ -49,7 +51,7 @@ Légende : `[x]` fait (date réelle du travail), `[ ]` à faire.
 
 ## Jours 26-55 — `lakehouse-spark-medallion` (PySpark, bronze/argent/or, Parquet, Delta)
 
-- [ ] Jour 26 — Créer le dépôt (README, licence, structure, Makefile)
+- [x] Jour 26 — Créer le dépôt (README, licence, structure, Makefile) — fait le 15 déc. 2026 dans le sous-dossier `lakehouse-spark-medallion/` de ce dépôt : **dépôt à créer par Francisca** (la tâche planifiée ne peut ni créer ni rattacher un dépôt, refus de l'API GitHub) ; sous-projet autonome (pyproject, PySpark 4.3.0 épinglé après vérification, licence MIT, Makefile `setup`/`test`/`lint`/`format`/`clean`/`help`, README avec diagramme et procédure d'extraction), module `layers.py` et 12 tests réussis, Ruff sans erreur ; session Spark 4.3.0 locale démarrée avec Java 21 (contrôle manuel, pas encore un test) ; `git subtree split` vérifié : la branche extraite garde les fichiers et l'historique du sous-projet ; doc dans `lakehouse-spark-medallion/docs/wiki/` et `docs/apprendre/`. Limites : tests du sous-projet hors CI (prévu jour 46), version minimale de Java pour Spark 4.3 à confirmer. **Action à faire par Francisca** : créer le dépôt public vide `chicwww/lakehouse-spark-medallion`, l'alimenter avec la section « Extraire ce dossier » du README du sous-projet, puis le rattacher à la tâche planifiée
 - [ ] Jour 27 — ADR : choix du jeu de données ouvert (data.gouv.fr ou INSEE), source et licence
 - [ ] Jour 28 — Script de téléchargement reproductible avec somme de contrôle
 - [ ] Jour 29 — Environnement PySpark en Docker et test de fumée
