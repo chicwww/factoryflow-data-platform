@@ -1,0 +1,14 @@
+# Données générées par le pipeline : jamais versionnées
+data/*
+!data/.gitkeep
+
+# Python
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Spark
+spark-warehouse/
+metastore_db/
+derby.log
