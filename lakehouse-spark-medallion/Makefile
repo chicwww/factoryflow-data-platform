@@ -1,0 +1,26 @@
+.PHONY: help setup test lint format clean
+
+help: ## List the available commands
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-8s %s\n", $$1, $$2}'
+
+setup: .venv/.installed ## Create .venv and install the pinned dependencies (only when requirements.txt changed)
+
+.venv/.installed: requirements.txt
+	python3 -m venv .venv
+	. .venv/bin/activate && pip install --upgrade pip
+	. .venv/bin/activate && pip install -r requirements.txt
+	touch $@
+
+test: setup ## Run the test suite
+	. .venv/bin/activate && pytest -v
+
+lint: setup ## Run Ruff static analysis and format check
+	. .venv/bin/activate && ruff check src tests
+	. .venv/bin/activate && ruff format --check src tests
+
+format: setup ## Format the code with Ruff
+	. .venv/bin/activate && ruff format src tests
+
+clean: ## Remove generated data and caches (keeps .venv)
+	find data -mindepth 1 ! -name .gitkeep -exec rm -rf {} +
+	rm -rf .pytest_cache .ruff_cache spark-warehouse metastore_db derby.log
