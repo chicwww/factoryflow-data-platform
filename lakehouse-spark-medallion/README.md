@@ -4,8 +4,9 @@ Projet de portfolio et d'apprentissage en data engineering : un lakehouse
 en architecture médaillon (bronze, argent, or) construit avec PySpark, sur
 des données ouvertes françaises.
 
-> **Statut (2026-12-15) : squelette.** Seuls la structure, le module des
-> couches et ses tests existent. Rien ci-dessous n'est encore mesuré.
+> **Statut (2026-12-16) : squelette et choix des données.** Seuls la
+> structure, le module des couches, la description de la source et leurs
+> tests existent. Rien ci-dessous n'est encore mesuré.
 > Le projet vit pour l'instant dans un sous-dossier de
 > [`factoryflow-data-platform`](https://github.com/chicwww/factoryflow-data-platform) : le dépôt dédié
 > `chicwww/lakehouse-spark-medallion` reste **à créer par Francisca**
@@ -35,8 +36,16 @@ flowchart LR
 | argent (`silver`) | schéma typé, nettoyage, dédoublonnage, lignes rejetées en quarantaine | Delta Lake |
 | or (`gold`) | agrégats prêts à l'usage | Delta Lake |
 
-Le jeu de données n'est pas encore choisi : ce choix fera l'objet d'un ADR
-(source, licence, volume) avant toute ingestion.
+## Données
+
+[« Bases de données annuelles des accidents corporels de la circulation
+routière »](https://www.data.gouv.fr/datasets/bases-de-donnees-annuelles-des-accidents-corporels-de-la-circulation-routiere-annees-de-2005-a-2025),
+producteur Ministère de l'Intérieur (fichier BAAC de l'ONISR), publié sur
+data.gouv.fr sous [Licence Ouverte 2.0](https://www.data.gouv.fr/pages/legal/licences/etalab-2.0).
+Quatre fichiers CSV par an (caractéristiques, lieux, véhicules, usagers),
+reliés par `Num_Acc` et `id_vehicule`. Périmètre de départ : 2019 à 2025.
+Raisons du choix, options écartées et règles de comparabilité :
+[ADR 0001](docs/decisions/0001-jeu-de-donnees-accidents-routiers.md).
 
 ## Lancer le projet
 
@@ -67,7 +76,7 @@ tests/                    tests pytest
 data/                     données générées (non versionnées)
 docs/wiki/                journal technique, une page par jour de travail
 docs/apprendre/           fiches d'apprentissage
-docs/decisions/           ADR (à venir)
+docs/decisions/           ADR (choix des données, puis choix techniques)
 ```
 
 ## Résultats mesurés
