@@ -4,9 +4,9 @@ Projet de portfolio et d'apprentissage en data engineering : un lakehouse
 en architecture médaillon (bronze, argent, or) construit avec PySpark, sur
 des données ouvertes françaises.
 
-> **Statut (2026-12-16) : squelette et choix des données.** Seuls la
-> structure, le module des couches, la description de la source et leurs
-> tests existent. Rien ci-dessous n'est encore mesuré.
+> **Statut (2026-12-17) : squelette, choix des données et téléchargement
+> vérifié.** Seuls la structure, le module des couches, la description de la
+> source, le téléchargement vérifié et leurs tests existent. Rien ci-dessous n'est encore mesuré.
 > Le projet vit pour l'instant dans un sous-dossier de
 > [`factoryflow-data-platform`](https://github.com/chicwww/factoryflow-data-platform) : le dépôt dédié
 > `chicwww/lakehouse-spark-medallion` reste **à créer par Francisca**
@@ -47,13 +47,22 @@ reliés par `Num_Acc` et `id_vehicule`. Périmètre de départ : 2019 à 2025.
 Raisons du choix, options écartées et règles de comparabilité :
 [ADR 0001](docs/decisions/0001-jeu-de-donnees-accidents-routiers.md).
 
+Les 28 fichiers (7 années, 4 tables) sont listés dans
+[`sources/baac-manifest.csv`](sources/baac-manifest.csv) avec leur URL
+statique datée, leur taille et leur empreinte SHA-1 publiées par data.gouv.fr.
+`make download` ne garde un fichier que si sa taille et son empreinte
+correspondent, ne retélécharge pas un fichier déjà valide, et écrit
+`data/raw/SHA1SUMS`, vérifiable avec `cd data/raw && sha1sum -c SHA1SUMS`.
+Détails : [page du jour 28](docs/wiki/2026-12-17-telechargement-verifie.md).
+
 ## Lancer le projet
 
 Prérequis : Python 3.11 ou plus, Java 17 ou plus (exigé par Spark 4).
 
 ```bash
-make test    # crée .venv, installe les dépendances épinglées, lance les tests
-make lint    # Ruff
+make test      # crée .venv, installe les dépendances épinglées, lance les tests
+make lint      # Ruff
+make download  # télécharge les 28 fichiers BAAC (environ 223 Mo) dans data/raw
 make help    # liste des commandes
 ```
 
@@ -72,6 +81,10 @@ Sources et compatibilité avec Delta Lake :
 
 ```text
 src/lakehouse/layers.py   chemins des couches, seule règle de rangement des tables
+src/lakehouse/source.py   description de la source (tables, clés, années, licence)
+src/lakehouse/download.py téléchargement vérifié (taille, SHA-1, écriture atomique)
+scripts/download_baac.py  commande de téléchargement (make download)
+sources/                  manifeste des fichiers sources
 tests/                    tests pytest
 data/                     données générées (non versionnées)
 docs/wiki/                journal technique, une page par jour de travail
@@ -86,7 +99,12 @@ les trois couches.
 
 ## Limites
 
-- Pas encore de données, de Spark en Docker ni de CI dédiée.
+- Pas encore de Spark en Docker ni de CI dédiée.
+- Le téléchargement réel n'a pas encore été exécuté : data.gouv.fr est
+  bloqué par le réseau de l'environnement automatisé. Le script est testé sur
+  des fichiers locaux. Empreintes absentes pour 2024 (non publiées) et pour
+  les usagers 2022 (à relever) : elles sont calculées au téléchargement,
+  à confirmer.
 - Les tests de ce sous-dossier ne tournent pas encore dans la CI de
   FactoryFlow : ils se lancent avec `make test` dans ce dossier.
 
