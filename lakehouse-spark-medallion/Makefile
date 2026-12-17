@@ -1,4 +1,4 @@
-.PHONY: help setup test lint format clean
+.PHONY: help setup test lint format clean download
 
 help: ## List the available commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-8s %s\n", $$1, $$2}'
@@ -15,11 +15,14 @@ test: setup ## Run the test suite
 	. .venv/bin/activate && pytest -v
 
 lint: setup ## Run Ruff static analysis and format check
-	. .venv/bin/activate && ruff check src tests
-	. .venv/bin/activate && ruff format --check src tests
+	. .venv/bin/activate && ruff check src tests scripts
+	. .venv/bin/activate && ruff format --check src tests scripts
 
 format: setup ## Format the code with Ruff
-	. .venv/bin/activate && ruff format src tests
+	. .venv/bin/activate && ruff format src tests scripts
+
+download: setup ## Download the BAAC files 2019-2025 into data/raw, verified by size and SHA-1
+	. .venv/bin/activate && python scripts/download_baac.py
 
 clean: ## Remove generated data and caches (keeps .venv)
 	find data -mindepth 1 ! -name .gitkeep -exec rm -rf {} +

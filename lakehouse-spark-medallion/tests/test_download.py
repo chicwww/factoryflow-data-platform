@@ -129,3 +129,13 @@ def test_manifest_rejects_invalid_rows(tmp_path, row):
 def test_manifest_rejects_duplicates(tmp_path):
     with pytest.raises(ValueError, match="doublon"):
         load_manifest(write_manifest(tmp_path, [GOOD_ROW, GOOD_ROW]))
+
+
+def test_sums_keep_lines_of_files_not_downloaded_this_time(tmp_path):
+    dest = tmp_path / "raw"
+    (dest / "2019").mkdir(parents=True)
+    (dest / "2020").mkdir()
+    write_sums(dest, [("a" * 40, dest / "2019" / "lieux.csv")])
+    write_sums(dest, [("b" * 40, dest / "2020" / "lieux.csv")])
+    lines = (dest / SUMS_FILE).read_text().splitlines()
+    assert lines == [f"{'a' * 40}  2019/lieux.csv", f"{'b' * 40}  2020/lieux.csv"]

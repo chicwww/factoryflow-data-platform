@@ -130,8 +130,19 @@ def fetch(
 
 
 def write_sums(dest_dir: Path, sums: Iterable[tuple[str, Path]]) -> Path:
-    """Écrit SHA1SUMS au format de `sha1sum -c` (chemins relatifs, triés)."""
-    lines = sorted(f"{digest}  {path.relative_to(dest_dir).as_posix()}" for digest, path in sums)
+    """Met à jour SHA1SUMS au format de `sha1sum -c` (chemins relatifs, triés).
+
+    Les lignes des fichiers non concernés par cet appel sont conservées, pour
+    qu'un téléchargement partiel (une seule année) n'efface pas les autres.
+    """
     sums_path = dest_dir / SUMS_FILE
+    known: dict[str, str] = {}
+    if sums_path.is_file():
+        for line in sums_path.read_text(encoding="utf-8").splitlines():
+            digest, _, name = line.partition("  ")
+            known[name] = digest
+    for digest, path in sums:
+        known[path.relative_to(dest_dir).as_posix()] = digest
+    lines = [f"{digest}  {name}" for name, digest in sorted(known.items())]
     sums_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return sums_path
