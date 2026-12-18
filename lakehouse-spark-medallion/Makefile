@@ -1,4 +1,4 @@
-.PHONY: help setup test lint format clean download smoke
+.PHONY: help setup test lint format clean download smoke docker-build docker-smoke
 
 help: ## List the available commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-8s %s\n", $$1, $$2}'
@@ -26,6 +26,13 @@ download: setup ## Download the BAAC files 2019-2025 into data/raw, verified by 
 
 smoke: setup ## Start Spark locally, aggregate and round-trip a small Parquet file
 	. .venv/bin/activate && python scripts/smoke_spark.py
+
+docker-build: ## Build the Docker image (Java 21 + Python + pinned PySpark)
+	docker build -t lakehouse-spark:dev .
+
+docker-smoke: docker-build ## Run the smoke test and the test suite inside the container
+	docker run --rm lakehouse-spark:dev
+	docker run --rm lakehouse-spark:dev pytest -q
 
 clean: ## Remove generated data and caches (keeps .venv)
 	find data -mindepth 1 ! -name .gitkeep -exec rm -rf {} +

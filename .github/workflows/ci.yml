@@ -169,3 +169,18 @@ jobs:
           python scripts/measure_pipeline.py --title "CI demo job, third run" --github-summary
       - if: always()
         run: docker compose logs postgres
+
+  # Sous-projet lakehouse-spark-medallion : construit l'image Docker (Java 21,
+  # Python, PySpark épinglé) et lance le test de fumée puis les tests dedans.
+  # Docker est préinstallé sur les exécuteurs ubuntu-latest, vérifié le 2026-12-18 :
+  # https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md
+  lakehouse-docker:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lakehouse-spark-medallion
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t lakehouse-spark:ci .
+      - run: docker run --rm lakehouse-spark:ci
+      - run: docker run --rm lakehouse-spark:ci pytest -q
