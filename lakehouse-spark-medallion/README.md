@@ -57,13 +57,22 @@ Détails : [page du jour 28](docs/wiki/2026-12-17-telechargement-verifie.md).
 
 ## Lancer le projet
 
-Prérequis : Python 3.11 ou plus, Java 17 ou plus (exigé par Spark 4).
+Deux façons de lancer le projet.
+
+Avec Docker (seul prérequis : Docker) :
+
+```bash
+make docker-smoke  # construit l'image (Java 21, Python 3, PySpark 4.3.0) puis lance le test de fumée et les tests dedans
+```
+
+Sur le poste (Python 3.11 ou plus, Java 17 ou plus, exigé par Spark 4) :
 
 ```bash
 make test      # crée .venv, installe les dépendances épinglées, lance les tests
+make smoke     # démarre Spark, agrège un petit DataFrame, écrit et relit du Parquet
 make lint      # Ruff
 make download  # télécharge les 28 fichiers BAAC (environ 223 Mo) dans data/raw
-make help    # liste des commandes
+make help      # liste des commandes
 ```
 
 ## Versions
@@ -73,6 +82,7 @@ make help    # liste des commandes
 | PySpark | 4.3.0 | 2026-12-15 |
 | pytest | 9.2.0 | 2026-12-15 |
 | Ruff | 0.9.4 | 2026-12-15 (même version que FactoryFlow) |
+| Image de base Docker | `eclipse-temurin:21-jre-noble` (Java 21, Ubuntu 24.04) | 2026-12-18 |
 
 Sources et compatibilité avec Delta Lake :
 [page de doc du jour](docs/wiki/2026-12-15-squelette-du-projet.md).
@@ -83,7 +93,10 @@ Sources et compatibilité avec Delta Lake :
 src/lakehouse/layers.py   chemins des couches, seule règle de rangement des tables
 src/lakehouse/source.py   description de la source (tables, clés, années, licence)
 src/lakehouse/download.py téléchargement vérifié (taille, SHA-1, écriture atomique)
+src/lakehouse/spark.py    session Spark du projet et test de fumée
 scripts/download_baac.py  commande de téléchargement (make download)
+scripts/smoke_spark.py    test de fumée en ligne de commande (make smoke)
+Dockerfile                image d'exécution : Java 21 + Python 3 + PySpark épinglé
 sources/                  manifeste des fichiers sources
 tests/                    tests pytest
 data/                     données générées (non versionnées)
@@ -94,19 +107,29 @@ docs/decisions/           ADR (choix des données, puis choix techniques)
 
 ## Résultats mesurés
 
-Aucun pour l'instant. Le benchmark CSV, Parquet et Delta est prévu après
-les trois couches.
+- Test de fumée (`make smoke`) : environ 11 s sur le poste de développement
+  automatisé, démarrage de la JVM compris.
+- Image Docker construite en 73 s par GitHub Actions (CI n° 38 du
+  2026-12-18, sans cache) ; dans le conteneur, test de fumée réussi et
+  53 tests réussis.
+
+Le benchmark CSV, Parquet et Delta est prévu après les trois couches.
 
 ## Limites
 
-- Pas encore de Spark en Docker ni de CI dédiée.
+- L'image Docker n'a été construite que dans la CI : l'environnement
+  automatisé de développement n'a pas accès à Docker Hub. Taille de l'image
+  non mesurée. L'étiquette de base n'est pas épinglée par empreinte
+  (`@sha256:`) : une reconstruction peut recevoir des correctifs de Java ou
+  d'Ubuntu.
 - Le téléchargement réel n'a pas encore été exécuté : data.gouv.fr est
   bloqué par le réseau de l'environnement automatisé. Le script est testé sur
   des fichiers locaux. Empreintes absentes pour 2024 (non publiées) et pour
   les usagers 2022 (à relever) : elles sont calculées au téléchargement,
   à confirmer.
-- Les tests de ce sous-dossier ne tournent pas encore dans la CI de
-  FactoryFlow : ils se lancent avec `make test` dans ce dossier.
+- Les tests de ce sous-dossier tournent dans la CI de FactoryFlow, mais
+  seulement dans le conteneur (job `lakehouse-docker`) : pas encore de Ruff
+  ni de rapport de couverture pour ce sous-projet en CI (prévu jour 46).
 
 ## Extraire ce dossier dans son propre dépôt
 
