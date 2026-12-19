@@ -4,9 +4,10 @@ Projet de portfolio et d'apprentissage en data engineering : un lakehouse
 en architecture médaillon (bronze, argent, or) construit avec PySpark, sur
 des données ouvertes françaises.
 
-> **Statut (2026-12-17) : squelette, choix des données et téléchargement
-> vérifié.** Seuls la structure, le module des couches, la description de la
-> source, le téléchargement vérifié et leurs tests existent. Rien ci-dessous n'est encore mesuré.
+> **Statut (2026-12-19) : squelette, choix des données, téléchargement
+> vérifié, Spark en Docker et couche bronze.** Les couches argent et or ne
+> sont pas encore écrites. La couche bronze est testée sur des fichiers
+> synthétiques ; elle n'a pas encore tourné sur les vrais fichiers BAAC.
 > Le projet vit pour l'instant dans un sous-dossier de
 > [`factoryflow-data-platform`](https://github.com/chicwww/factoryflow-data-platform) : le dépôt dédié
 > `chicwww/lakehouse-spark-medallion` reste **à créer par Francisca**
@@ -72,6 +73,7 @@ make test      # crée .venv, installe les dépendances épinglées, lance les t
 make smoke     # démarre Spark, agrège un petit DataFrame, écrit et relit du Parquet
 make lint      # Ruff
 make download  # télécharge les 28 fichiers BAAC (environ 223 Mo) dans data/raw
+make bronze    # copie data/raw dans data/lake/bronze en Parquet, partitionné par année
 make help      # liste des commandes
 ```
 
@@ -94,8 +96,10 @@ src/lakehouse/layers.py   chemins des couches, seule règle de rangement des tab
 src/lakehouse/source.py   description de la source (tables, clés, années, licence)
 src/lakehouse/download.py téléchargement vérifié (taille, SHA-1, écriture atomique)
 src/lakehouse/spark.py    session Spark du projet et test de fumée
+src/lakehouse/bronze.py   couche bronze : CSV en Parquet, colonnes en texte, partition par année
 scripts/download_baac.py  commande de téléchargement (make download)
 scripts/smoke_spark.py    test de fumée en ligne de commande (make smoke)
+scripts/ingest_bronze.py  ingestion bronze en ligne de commande (make bronze)
 Dockerfile                image d'exécution : Java 21 + Python 3 + PySpark épinglé
 sources/                  manifeste des fichiers sources
 tests/                    tests pytest
@@ -112,6 +116,11 @@ docs/decisions/           ADR (choix des données, puis choix techniques)
 - Image Docker construite en 73 s par GitHub Actions (CI n° 38 du
   2026-12-18, sans cache) ; dans le conteneur, test de fumée réussi et
   53 tests réussis.
+
+- Couche bronze sur un fichier **synthétique** de 125 000 lignes et
+  8 colonnes (6,8 Mo de CSV) : 3,9 s puis 4,1 s par fichier, démarrage de
+  Spark non compris, 2 cœurs ; 1,9 Mo de Parquet en sortie. À refaire sur les
+  vrais fichiers ([page du jour 30](docs/wiki/2026-12-19-couche-bronze.md)).
 
 Le benchmark CSV, Parquet et Delta est prévu après les trois couches.
 
@@ -130,6 +139,12 @@ Le benchmark CSV, Parquet et Delta est prévu après les trois couches.
 - Les tests de ce sous-dossier tournent dans la CI de FactoryFlow, mais
   seulement dans le conteneur (job `lakehouse-docker`) : pas encore de Ruff
   ni de rapport de couverture pour ce sous-projet en CI (prévu jour 46).
+
+- Couche bronze : séparateur `;` et encodage UTF-8 des fichiers BAAC sont
+  des hypothèses **à confirmer** au premier vrai téléchargement (la
+  documentation officielle dit seulement « au format csv ») ; `--encoding`
+  permet de les corriger sans changer le code. Une ligne mal formée arrête le
+  chargement du fichier ; pas encore de colonnes de traçabilité (jour 31).
 
 ## Extraire ce dossier dans son propre dépôt
 
