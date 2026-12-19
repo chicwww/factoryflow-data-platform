@@ -1,4 +1,4 @@
-.PHONY: help setup test lint format clean download smoke docker-build docker-smoke
+.PHONY: help setup test lint format clean download bronze smoke docker-build docker-smoke
 
 help: ## List the available commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-8s %s\n", $$1, $$2}'
@@ -23,6 +23,9 @@ format: setup ## Format the code with Ruff
 
 download: setup ## Download the BAAC files 2019-2025 into data/raw, verified by size and SHA-1
 	. .venv/bin/activate && python scripts/download_baac.py
+
+bronze: setup ## Copy the downloaded CSV files into the bronze layer (Parquet, partitioned by year)
+	. .venv/bin/activate && python scripts/ingest_bronze.py
 
 smoke: setup ## Start Spark locally, aggregate and round-trip a small Parquet file
 	. .venv/bin/activate && python scripts/smoke_spark.py
