@@ -4,8 +4,8 @@ Projet de portfolio et d'apprentissage en data engineering : un lakehouse
 en architecture médaillon (bronze, argent, or) construit avec PySpark, sur
 des données ouvertes françaises.
 
-> **Statut (2026-12-19) : squelette, choix des données, téléchargement
-> vérifié, Spark en Docker et couche bronze.** Les couches argent et or ne
+> **Statut (2026-12-20) : squelette, choix des données, téléchargement
+> vérifié, Spark en Docker et couche bronze avec traçabilité.** Les couches argent et or ne
 > sont pas encore écrites. La couche bronze est testée sur des fichiers
 > synthétiques ; elle n'a pas encore tourné sur les vrais fichiers BAAC.
 > Le projet vit pour l'instant dans un sous-dossier de
@@ -96,7 +96,7 @@ src/lakehouse/layers.py   chemins des couches, seule règle de rangement des tab
 src/lakehouse/source.py   description de la source (tables, clés, années, licence)
 src/lakehouse/download.py téléchargement vérifié (taille, SHA-1, écriture atomique)
 src/lakehouse/spark.py    session Spark du projet et test de fumée
-src/lakehouse/bronze.py   couche bronze : CSV en Parquet, colonnes en texte, partition par année
+src/lakehouse/bronze.py   couche bronze : CSV en Parquet, colonnes en texte, traçabilité, partition par année
 scripts/download_baac.py  commande de téléchargement (make download)
 scripts/smoke_spark.py    test de fumée en ligne de commande (make smoke)
 scripts/ingest_bronze.py  ingestion bronze en ligne de commande (make bronze)
@@ -144,7 +144,10 @@ Le benchmark CSV, Parquet et Delta est prévu après les trois couches.
   des hypothèses **à confirmer** au premier vrai téléchargement (la
   documentation officielle dit seulement « au format csv ») ; `--encoding`
   permet de les corriger sans changer le code. Une ligne mal formée arrête le
-  chargement du fichier ; pas encore de colonnes de traçabilité (jour 31).
+  chargement du fichier. Chaque ligne bronze porte `_ingested_at` (UTC),
+  `_source_file` et `_source_sha1` ; l'empreinte relit le fichier une fois de
+  plus, surcoût non mesuré séparément
+  ([page du jour 31](docs/wiki/2026-12-20-tracabilite-bronze.md)).
 
 ## Extraire ce dossier dans son propre dépôt
 
