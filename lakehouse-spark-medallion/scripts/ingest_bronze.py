@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import sys
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,6 +38,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     options = {"encoding": args.encoding} if args.encoding else None
     print(attribution())
+    # Un seul instant pour tout le lot : on retrouve ensemble ce qui a été chargé ensemble.
+    run_at = datetime.now(UTC).replace(microsecond=0)
+    print(f"Lot du {run_at.isoformat()}")
 
     failures = 0
     spark = build_session("lakehouse-bronze")
@@ -46,7 +50,7 @@ def main(argv: list[str] | None = None) -> int:
                 path = raw_csv_path(args.raw, year, table)
                 start = time.perf_counter()
                 try:
-                    result = ingest_file(spark, path, args.lake, table, year, options)
+                    result = ingest_file(spark, path, args.lake, table, year, options, run_at)
                 except (BronzeIngestError, FileNotFoundError, ValueError) as error:
                     failures += 1
                     print(f"ÉCHEC  {year}/{table} : {error}", file=sys.stderr)
@@ -54,7 +58,7 @@ def main(argv: list[str] | None = None) -> int:
                 seconds = time.perf_counter() - start
                 print(
                     f"OK     {year}/{table}  {result.rows} lignes, "
-                    f"{result.columns} colonnes, {seconds:.1f} s"
+                    f"{result.columns} colonnes, sha1 {result.sha1[:12]}, {seconds:.1f} s"
                 )
     finally:
         spark.stop()
