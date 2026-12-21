@@ -4,10 +4,12 @@ Projet de portfolio et d'apprentissage en data engineering : un lakehouse
 en architecture médaillon (bronze, argent, or) construit avec PySpark, sur
 des données ouvertes françaises.
 
-> **Statut (2026-12-20) : squelette, choix des données, téléchargement
-> vérifié, Spark en Docker et couche bronze avec traçabilité.** Les couches argent et or ne
-> sont pas encore écrites. La couche bronze est testée sur des fichiers
-> synthétiques ; elle n'a pas encore tourné sur les vrais fichiers BAAC.
+> **Statut (2026-12-21) : squelette, choix des données, téléchargement
+> vérifié, Spark en Docker, couche bronze avec traçabilité et première
+> étape de la couche argent (schéma typé et nettoyage).** Le dédoublonnage,
+> la quarantaine et la couche or ne sont pas encore écrits. Bronze et argent
+> sont testés sur des fichiers synthétiques ; ils n'ont pas encore tourné
+> sur les vrais fichiers BAAC.
 > Le projet vit pour l'instant dans un sous-dossier de
 > [`factoryflow-data-platform`](https://github.com/chicwww/factoryflow-data-platform) : le dépôt dédié
 > `chicwww/lakehouse-spark-medallion` reste **à créer par Francisca**
@@ -74,6 +76,7 @@ make smoke     # démarre Spark, agrège un petit DataFrame, écrit et relit du 
 make lint      # Ruff
 make download  # télécharge les 28 fichiers BAAC (environ 223 Mo) dans data/raw
 make bronze    # copie data/raw dans data/lake/bronze en Parquet, partitionné par année
+make silver    # bronze typé et nettoyé dans data/lake/silver (Parquet pour l'instant, Delta au jour 36)
 make help      # liste des commandes
 ```
 
@@ -97,9 +100,11 @@ src/lakehouse/source.py   description de la source (tables, clés, années, lice
 src/lakehouse/download.py téléchargement vérifié (taille, SHA-1, écriture atomique)
 src/lakehouse/spark.py    session Spark du projet et test de fumée
 src/lakehouse/bronze.py   couche bronze : CSV en Parquet, colonnes en texte, traçabilité, partition par année
+src/lakehouse/silver.py   couche argent : noms en minuscules, types, -1 en NULL, virgule décimale, date et heure
 scripts/download_baac.py  commande de téléchargement (make download)
 scripts/smoke_spark.py    test de fumée en ligne de commande (make smoke)
 scripts/ingest_bronze.py  ingestion bronze en ligne de commande (make bronze)
+scripts/build_silver.py   construction de la couche argent (make silver)
 Dockerfile                image d'exécution : Java 21 + Python 3 + PySpark épinglé
 sources/                  manifeste des fichiers sources
 tests/                    tests pytest
@@ -121,6 +126,11 @@ docs/decisions/           ADR (choix des données, puis choix techniques)
   8 colonnes (6,8 Mo de CSV) : 3,9 s puis 4,1 s par fichier, démarrage de
   Spark non compris, 2 cœurs ; 1,9 Mo de Parquet en sortie. À refaire sur les
   vrais fichiers ([page du jour 30](docs/wiki/2026-12-19-couche-bronze.md)).
+
+- Couche argent (`make silver`) sur la même table synthétique de 125 000
+  lignes, avec une valeur illisible sur 1 000 dans `lum` : 12,5 à 13,0 s
+  sur 3 lancements, démarrage de Spark compris ; les 125 valeurs illisibles
+  sont toutes comptées ([page du jour 32](docs/wiki/2026-12-21-couche-argent-schema-type.md)).
 
 Le benchmark CSV, Parquet et Delta est prévu après les trois couches.
 
@@ -148,6 +158,13 @@ Le benchmark CSV, Parquet et Delta est prévu après les trois couches.
   `_source_file` et `_source_sha1` ; l'empreinte relit le fichier une fois de
   plus, surcoût non mesuré séparément
   ([page du jour 31](docs/wiki/2026-12-20-tracabilite-bronze.md)).
+
+- Couche argent : les types viennent de la description ONISR des bases
+  (édition du 23 oct. 2024, années 2005 à 2023) ; les formats exacts de
+  `hrmn`, `lat` et `long` n'y sont pas écrits, ils sont **à confirmer** sur
+  les vrais fichiers. Le nom `Accident_Id` à la place de `Num_Acc` est
+  accepté par précaution, **à confirmer**. La table bronze est lue trois fois
+  (comptage des échecs, écriture, relecture) : pas encore de cache.
 
 ## Extraire ce dossier dans son propre dépôt
 
