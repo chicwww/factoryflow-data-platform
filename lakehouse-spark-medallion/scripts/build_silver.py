@@ -5,7 +5,8 @@ Exemples :
     python scripts/build_silver.py --tables lieux --years 2025
 
 Code de sortie : 0 si toutes les tables demandées sont écrites, 1 sinon.
-Les valeurs illisibles (devenues NULL) sont affichées par colonne, sans arrêter le lot.
+Les valeurs illisibles (devenues NULL) sont affichées par colonne, sans arrêter le lot,
+ainsi que les doublons retirés (exacts et conflits de clé).
 """
 
 from __future__ import annotations
@@ -49,6 +50,12 @@ def main(argv: list[str] | None = None) -> int:
                 continue
             seconds = time.perf_counter() - start
             print(f"OK     {table}  {result.rows} lignes, {seconds:.1f} s")
+            dup = result.duplicates
+            if dup.exact_duplicates or dup.key_conflicts or dup.null_keys:
+                print(
+                    f"       doublons retirés : {dup.exact_duplicates} exact(s), "
+                    f"{dup.key_conflicts} conflit(s) de clé ; {dup.null_keys} ligne(s) à clé vide"
+                )
             for column, count in sorted(result.failures.items()):
                 print(f"       {column} : {count} valeur(s) illisible(s) devenue(s) NULL")
     finally:

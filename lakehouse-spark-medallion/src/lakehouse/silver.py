@@ -14,8 +14,9 @@ Règles de la couche (jour 32) :
   `minute`) construites à partir de jour, mois, an et hrmn.
 
 Les colonnes de traçabilité de la couche bronze et la partition `annee` sont
-gardées telles quelles. Le rejet des lignes invalides (quarantaine) et le
-dédoublonnage viennent les jours suivants : ici on type, on nettoie et on mesure.
+gardées telles quelles. `build_silver` dédoublonne ensuite chaque table sur sa
+clé métier (module `dedup`, jour 33) ; le rejet des lignes invalides
+(quarantaine) vient au jour 34.
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 from lakehouse.bronze import LINEAGE_COLUMNS, PARTITION_COLUMN
+from lakehouse.dedup import DedupReport, deduplicate, duplicate_report
 from lakehouse.layers import table_path
 from lakehouse.source import TABLE_KEYS
 
@@ -181,17 +183,23 @@ def cast_failures(bronze: DataFrame, table: str) -> dict[str, int]:
 
 @dataclass(frozen=True)
 class SilverResult:
-    """Bilan d'une table argent : lignes écrites et conversions ratées par colonne."""
+    """Bilan d'une table argent : lignes écrites, conversions ratées, doublons retirés."""
 
     table: str
     rows: int
     failures: dict[str, int]
+    duplicates: DedupReport
+
+
+def silver_keys(table: str) -> list[str]:
+    """Clé métier de la table, avec les noms de colonnes de la couche argent."""
+    return [normalize_name(k) for k in TABLE_KEYS[table]]
 
 
 def build_silver(
     spark: SparkSession, lake_root: str | Path, table: str, years: Iterable[int] | None = None
 ) -> SilverResult:
-    """Lit bronze/<table>, écrit silver/<table> (Parquet, partition annee) et renvoie le bilan.
+    """Lit bronze/<table>, écrit silver/<table> dédoublonnée (Parquet, partition annee).
 
     Avec `years`, seules ces années sont relues et remplacées (écrasement dynamique).
     """
@@ -201,8 +209,10 @@ def build_silver(
     if years is not None:
         bronze = bronze.where(F.col(PARTITION_COLUMN).isin(*years))
     failures = cast_failures(bronze, table)
+    silver = to_silver(bronze, table)
+    duplicates = duplicate_report(silver, silver_keys(table))
     (
-        to_silver(bronze, table)
+        deduplicate(silver, silver_keys(table))
         .write.mode("overwrite")
         .option("partitionOverwriteMode", "dynamic")
         .partitionBy(PARTITION_COLUMN)
@@ -211,4 +221,4 @@ def build_silver(
     written = spark.read.parquet(str(table_path(lake_root, "silver", table)))
     if years is not None:
         written = written.where(F.col(PARTITION_COLUMN).isin(*years))
-    return SilverResult(table, written.count(), failures)
+    return SilverResult(table, written.count(), failures, duplicates)

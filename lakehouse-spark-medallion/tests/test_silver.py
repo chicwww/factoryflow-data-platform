@@ -17,6 +17,7 @@ from lakehouse.silver import (
     cast_failures,
     missing_columns,
     normalize_name,
+    silver_keys,
     to_silver,
 )
 from lakehouse.source import TABLE_KEYS
@@ -161,6 +162,24 @@ def test_build_silver_for_one_year_leaves_other_years_untouched(spark, tmp_path)
         r[PARTITION_COLUMN]: r["count"] for r in reread.groupBy(PARTITION_COLUMN).count().collect()
     }
     assert counts == {2019: 3, 2020: 1}
+
+
+def test_build_silver_removes_duplicates_and_reports_them(spark, tmp_path):
+    conflict = CARAC_ROWS[1].replace('"08:05";"-1"', '"08:05";"3"')
+    # Même accident sans les espaces autour de l'adresse : doublon une fois le texte nettoyé.
+    trimmed = CARAC_ROWS[0].replace('" RUE DES ARÈNES "', '"RUE DES ARÈNES"')
+    rows = [*CARAC_ROWS, CARAC_ROWS[0], trimmed, conflict]
+    lake, _ = make_bronze(spark, tmp_path, rows=rows)
+    result = build_silver(spark, lake, "caracteristiques")
+    dup = result.duplicates
+    assert (dup.rows_in, dup.exact_duplicates, dup.key_conflicts, dup.null_keys) == (6, 2, 1, 0)
+    assert result.rows == dup.rows_out == 3
+    reread = spark.read.parquet(str(lake / "silver" / "caracteristiques"))
+    assert reread.select("num_acc").distinct().count() == reread.count() == 3
+
+
+def test_silver_keys_use_silver_names():
+    assert silver_keys("usagers") == ["num_acc", "id_vehicule", "id_usager"]
 
 
 def test_unknown_table_is_refused(spark, tmp_path):
