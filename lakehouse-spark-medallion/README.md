@@ -4,10 +4,10 @@ Projet de portfolio et d'apprentissage en data engineering : un lakehouse
 en architecture médaillon (bronze, argent, or) construit avec PySpark, sur
 des données ouvertes françaises.
 
-> **Statut (2026-12-22) : squelette, choix des données, téléchargement
+> **Statut (2026-12-23) : squelette, choix des données, téléchargement
 > vérifié, Spark en Docker, couche bronze avec traçabilité, couche argent
-> typée, nettoyée et dédoublonnée.** La quarantaine et la couche or ne sont
-> pas encore écrites. Bronze et argent
+> typée, nettoyée, contrôlée par des règles de qualité (lignes rejetées en
+> quarantaine) et dédoublonnée.** La couche or n'est pas encore écrite. Bronze et argent
 > sont testés sur des fichiers synthétiques ; ils n'ont pas encore tourné
 > sur les vrais fichiers BAAC.
 > Le projet vit pour l'instant dans un sous-dossier de
@@ -76,7 +76,7 @@ make smoke     # démarre Spark, agrège un petit DataFrame, écrit et relit du 
 make lint      # Ruff
 make download  # télécharge les 28 fichiers BAAC (environ 223 Mo) dans data/raw
 make bronze    # copie data/raw dans data/lake/bronze en Parquet, partitionné par année
-make silver    # bronze typé, nettoyé et dédoublonné dans data/lake/silver (Parquet pour l'instant, Delta au jour 36)
+make silver    # bronze typé, nettoyé, contrôlé et dédoublonné dans data/lake/silver, rejets dans data/lake/quarantine (Parquet pour l'instant, Delta au jour 36)
 make help      # liste des commandes
 ```
 
@@ -102,6 +102,7 @@ src/lakehouse/spark.py    session Spark du projet et test de fumée
 src/lakehouse/bronze.py   couche bronze : CSV en Parquet, colonnes en texte, traçabilité, partition par année
 src/lakehouse/silver.py   couche argent : noms en minuscules, types, -1 en NULL, virgule décimale, date et heure
 src/lakehouse/dedup.py    dédoublonnage argent : une ligne par clé, la plus récente, doublons comptés
+src/lakehouse/quality.py  règles de qualité (rejet ou alerte) et séparation des lignes en quarantaine
 scripts/download_baac.py  commande de téléchargement (make download)
 scripts/smoke_spark.py    test de fumée en ligne de commande (make smoke)
 scripts/ingest_bronze.py  ingestion bronze en ligne de commande (make bronze)
@@ -139,6 +140,13 @@ docs/decisions/           ADR (choix des données, puis choix techniques)
   6,3 s et 4,6 s sur 3 constructions dans la même session Spark
   ([page du jour 33](docs/wiki/2026-12-22-dedoublonnage-argent.md)).
 
+- Règles de qualité et quarantaine, table synthétique de 125 000 lignes avec
+  2 125 lignes fausses injectées (dates, heures, années, latitudes) : chaque
+  règle compte exactement ses lignes, 2 125 en quarantaine et 122 875 en
+  argent ; `make silver` en 22 à 25 s contre 16 à 17 s sans règles sur le
+  même fichier, démarrage de Spark compris
+  ([page du jour 34](docs/wiki/2026-12-23-qualite-et-quarantaine.md)).
+
 Le benchmark CSV, Parquet et Delta est prévu après les trois couches.
 
 ## Limites
@@ -170,12 +178,18 @@ Le benchmark CSV, Parquet et Delta est prévu après les trois couches.
   (édition du 23 oct. 2024, années 2005 à 2023) ; les formats exacts de
   `hrmn`, `lat` et `long` n'y sont pas écrits, ils sont **à confirmer** sur
   les vrais fichiers. Le nom `Accident_Id` à la place de `Num_Acc` est
-  accepté par précaution, **à confirmer**. La table bronze est relue
-  plusieurs fois (comptage des échecs, bilan des doublons, écriture,
-  relecture) : pas encore de cache. Un conflit de clé garde la ligne ingérée
-  le plus récemment sans dire laquelle a été écartée : les lignes écartées
-  seront gardées en quarantaine au jour 34. L'existence de doublons dans les
-  vrais fichiers BAAC est **à confirmer**.
+  accepté par précaution, **à confirmer**. La table typée est gardée en
+  mémoire pendant les règles et les écritures, mais la bronze est encore lue
+  trois fois (années traitées, comptage des échecs, typage). L'existence de doublons dans
+  les vrais fichiers BAAC est **à confirmer**.
+
+- Qualité : règles et seuils choisis par le projet (pas une norme
+  officielle), seuils d'alerte **à revoir** sur les vrais fichiers ; aucune
+  règle entre tables pour l'instant. Avant réécriture, les partitions des
+  années traitées sont supprimées avec `shutil` : chemin local seulement, et
+  une écriture qui échoue juste après laisse l'année vide jusqu'au lancement
+  suivant (Delta, au jour 36, rendra l'écriture atomique)
+  ([page du jour 34](docs/wiki/2026-12-23-qualite-et-quarantaine.md)).
 
 ## Extraire ce dossier dans son propre dépôt
 
