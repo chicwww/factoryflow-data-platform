@@ -247,15 +247,21 @@ def build_silver(
     processed = [r[0] for r in bronze.select(PARTITION_COLUMN).distinct().collect()]
     keys = silver_keys(table)
     failures = cast_failures(bronze, table)
-    split = apply_rules(to_silver(bronze, table), rules_for(table, keys))
-    duplicates = duplicate_report(split.valid, keys)
-    losers = conflict_losers(split.valid, keys).withColumn(MOTIFS, F.array(F.lit(CONFLICT)))
-    silver_path = table_path(lake_root, "silver", table)
-    rejected_path = quarantine_path(lake_root, table)
-    clear_partitions(silver_path, processed)
-    clear_partitions(rejected_path, processed)
-    _write(deduplicate(split.valid, keys), silver_path)
-    _write(split.quarantine.unionByName(losers), rejected_path)
+    # Les règles, le bilan des doublons et les deux écritures relisent la même table
+    # typée : on la garde en mémoire au lieu de refaire lecture et conversions.
+    typed_rows = to_silver(bronze, table).persist()
+    try:
+        split = apply_rules(typed_rows, rules_for(table, keys))
+        duplicates = duplicate_report(split.valid, keys)
+        losers = conflict_losers(split.valid, keys).withColumn(MOTIFS, F.array(F.lit(CONFLICT)))
+        silver_path = table_path(lake_root, "silver", table)
+        rejected_path = quarantine_path(lake_root, table)
+        clear_partitions(silver_path, processed)
+        clear_partitions(rejected_path, processed)
+        _write(deduplicate(split.valid, keys), silver_path)
+        _write(split.quarantine.unionByName(losers), rejected_path)
+    finally:
+        typed_rows.unpersist()
     counts = dict(split.counts)
     if duplicates.key_conflicts:
         counts[CONFLICT] = duplicates.key_conflicts
