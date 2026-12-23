@@ -12,7 +12,10 @@ laquelle il garde (docstring PySpark 4.3.0), on utilise donc `row_number`
 sur une fenêtre ordonnée par `_ingested_at`, `_source_file`, puis le contenu.
 
 Une ligne dont une colonne de clé est NULL n'est pas dédoublonnée : elle est
-laissée telle quelle et comptée, la quarantaine (jour 34) la traitera.
+laissée telle quelle et comptée. Depuis le jour 34, la règle de qualité
+« cle_manquante » l'envoie en quarantaine avant le dédoublonnage, et
+`conflict_losers` rend les lignes écartées d'un conflit de clé pour qu'elles
+soient conservées en quarantaine au lieu d'être perdues.
 """
 
 from __future__ import annotations
@@ -99,3 +102,26 @@ def duplicate_report(df: DataFrame, keys: Sequence[str]) -> DedupReport:
         key_conflicts=distinct_rows - distinct_keys,
         null_keys=rows_in - keyed,
     )
+
+
+def conflict_losers(df: DataFrame, keys: Sequence[str]) -> DataFrame:
+    """Lignes écartées par `deduplicate` dont le contenu diffère de la ligne gardée.
+
+    Un contenu écarté plusieurs fois n'apparaît qu'une fois (la version ingérée
+    le plus récemment) : le nombre de lignes rendues est égal à `key_conflicts`.
+    """
+    _check_keys(df, keys)
+    content = F.struct(*business_columns(df))
+    by_key = _latest_first(df, keys)
+    by_content = _latest_first(df, business_columns(df))
+    ranked = df.where(_keys_present(keys)).withColumns(
+        {
+            "_rang": F.row_number().over(by_key),
+            "_gagnant": F.first(content).over(by_key),
+            "_copie": F.row_number().over(by_content),
+        }
+    )
+    losers = ranked.where(
+        (F.col("_rang") > 1) & ~content.eqNullSafe(F.col("_gagnant")) & (F.col("_copie") == 1)
+    )
+    return losers.drop("_rang", "_gagnant", "_copie")

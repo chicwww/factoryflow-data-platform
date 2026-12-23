@@ -6,7 +6,8 @@ Exemples :
 
 Code de sortie : 0 si toutes les tables demandées sont écrites, 1 sinon.
 Les valeurs illisibles (devenues NULL) sont affichées par colonne, sans arrêter le lot,
-ainsi que les doublons retirés (exacts et conflits de clé).
+ainsi que les doublons retirés (exacts et conflits de clé) et, par règle de qualité,
+le nombre de lignes envoyées en quarantaine (data/lake/quarantine) ou signalées en alerte.
 """
 
 from __future__ import annotations
@@ -56,6 +57,10 @@ def main(argv: list[str] | None = None) -> int:
                     f"       doublons retirés : {dup.exact_duplicates} exact(s), "
                     f"{dup.key_conflicts} conflit(s) de clé ; {dup.null_keys} ligne(s) à clé vide"
                 )
+            if result.quarantined:
+                print(f"       quarantaine : {result.quarantined} ligne(s)")
+            for rule, count in sorted((result.rule_counts or {}).items()):
+                print(f"       règle {rule} : {count} ligne(s)")
             for column, count in sorted(result.failures.items()):
                 print(f"       {column} : {count} valeur(s) illisible(s) devenue(s) NULL")
     finally:

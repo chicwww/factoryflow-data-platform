@@ -34,6 +34,11 @@ def table_path(root: str | Path, layer: str, table: str) -> Path:
     return Path(root) / check_layer(layer) / check_table_name(table)
 
 
+def quarantine_path(root: str | Path, table: str) -> Path:
+    """Lignes rejetées d'une table : <root>/quarantine/<table>, hors du flux des couches."""
+    return Path(root) / "quarantine" / check_table_name(table)
+
+
 def next_layer(layer: str) -> str | None:
     """Couche suivante dans le flux, ou None après la couche or."""
     index = LAYERS.index(check_layer(layer))

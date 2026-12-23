@@ -5,7 +5,7 @@ from datetime import datetime
 import pytest
 from pyspark.sql import functions as F
 
-from lakehouse.dedup import business_columns, deduplicate, duplicate_report
+from lakehouse.dedup import business_columns, conflict_losers, deduplicate, duplicate_report
 from lakehouse.spark import build_session
 
 COLUMNS = ["num_acc", "lum", "dep", "_ingested_at", "_source_file", "_source_sha1"]
@@ -105,3 +105,22 @@ def test_missing_or_empty_key_is_refused(spark):
         deduplicate(df, ["id_usager"])
     with pytest.raises(ValueError, match="au moins"):
         duplicate_report(df, [])
+
+
+def test_conflict_losers_are_the_discarded_contents_counted_once(spark):
+    rows = [
+        ("1", 1, "39", OLD, "2019/c.csv", "aa"),
+        ("1", 1, "39", OLD, "2019/c.csv", "aa"),
+        ("1", 5, "39", NEW, "2019/c.csv", "bb"),
+        ("1", None, "39", OLD, "2019/c.csv", "aa"),
+        ("2", 2, "2A", OLD, "2019/c.csv", "aa"),
+        ("2", 2, "2A", NEW, "2019/c.csv", "bb"),
+    ]
+    df = frame(spark, rows).repartition(3)
+    losers = conflict_losers(df, ["num_acc"])
+    assert sorted((r["num_acc"], str(r["lum"])) for r in losers.collect()) == [
+        ("1", "1"),
+        ("1", "None"),
+    ]
+    assert losers.count() == duplicate_report(df, ["num_acc"]).key_conflicts
+    assert losers.columns == df.columns

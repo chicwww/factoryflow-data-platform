@@ -14,13 +14,15 @@ Règles de la couche (jour 32) :
   `minute`) construites à partir de jour, mois, an et hrmn.
 
 Les colonnes de traçabilité de la couche bronze et la partition `annee` sont
-gardées telles quelles. `build_silver` dédoublonne ensuite chaque table sur sa
-clé métier (module `dedup`, jour 33) ; le rejet des lignes invalides
-(quarantaine) vient au jour 34.
+gardées telles quelles. `build_silver` applique ensuite les règles de qualité
+(module `quality`, jour 34) : les lignes rejetées et les lignes écartées d'un
+conflit de clé vont dans quarantine/<table> avec leur motif ; les lignes
+correctes sont dédoublonnées sur leur clé métier (module `dedup`, jour 33).
 """
 
 from __future__ import annotations
 
+import shutil
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -29,8 +31,9 @@ from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 from lakehouse.bronze import LINEAGE_COLUMNS, PARTITION_COLUMN
-from lakehouse.dedup import DedupReport, deduplicate, duplicate_report
-from lakehouse.layers import table_path
+from lakehouse.dedup import DedupReport, conflict_losers, deduplicate, duplicate_report
+from lakehouse.layers import quarantine_path, table_path
+from lakehouse.quality import MOTIFS, apply_rules, rules_for
 from lakehouse.source import TABLE_KEYS
 
 TEXT, CODE, INT, DECIMAL = "text", "code", "int", "decimal"
@@ -181,14 +184,19 @@ def cast_failures(bronze: DataFrame, table: str) -> dict[str, int]:
     return {name: int(row[name] or 0) for name in row.asDict() if row[name]}
 
 
+CONFLICT = "conflit_de_cle"
+
+
 @dataclass(frozen=True)
 class SilverResult:
-    """Bilan d'une table argent : lignes écrites, conversions ratées, doublons retirés."""
+    """Bilan d'une table argent : lignes écrites, conversions ratées, doublons, quarantaine."""
 
     table: str
     rows: int
     failures: dict[str, int]
     duplicates: DedupReport
+    quarantined: int = 0
+    rule_counts: dict[str, int] | None = None
 
 
 def silver_keys(table: str) -> list[str]:
@@ -196,29 +204,66 @@ def silver_keys(table: str) -> list[str]:
     return [normalize_name(k) for k in TABLE_KEYS[table]]
 
 
+def clear_partitions(path: Path, years: Iterable[object]) -> None:
+    """Supprime les partitions annee=<année> avant leur réécriture.
+
+    L'écrasement dynamique ne remplace que les partitions qui reçoivent des
+    lignes : une année sans aucune ligne en quarantaine (ou entièrement rejetée)
+    garderait sinon les fichiers d'un ancien traitement. Chemin local seulement.
+    """
+    for year in years:
+        shutil.rmtree(path / f"{PARTITION_COLUMN}={year}", ignore_errors=True)
+
+
+def _write(df: DataFrame, path: Path) -> None:
+    (
+        df.write.mode("overwrite")
+        .option("partitionOverwriteMode", "dynamic")
+        .partitionBy(PARTITION_COLUMN)
+        .parquet(str(path))
+    )
+
+
+def _count(spark: SparkSession, path: Path, years: Iterable[object] | None) -> int:
+    if not any(path.rglob("*.parquet")):  # table vide : Spark ne peut pas lire son schéma
+        return 0
+    df = spark.read.parquet(str(path))
+    return (df.where(F.col(PARTITION_COLUMN).isin(*years)) if years is not None else df).count()
+
+
 def build_silver(
     spark: SparkSession, lake_root: str | Path, table: str, years: Iterable[int] | None = None
 ) -> SilverResult:
-    """Lit bronze/<table>, écrit silver/<table> dédoublonnée (Parquet, partition annee).
+    """Lit bronze/<table>, écrit silver/<table> (lignes correctes, dédoublonnées)
+    et quarantine/<table> (lignes rejetées avec `_motifs`), en Parquet partitionné.
 
-    Avec `years`, seules ces années sont relues et remplacées (écrasement dynamique).
+    Avec `years`, seules ces années sont relues et remplacées.
     """
     if table not in TABLE_KEYS:
         raise ValueError(f"table inconnue : {table!r}")
     bronze = spark.read.parquet(str(table_path(lake_root, "bronze", table)))
     if years is not None:
         bronze = bronze.where(F.col(PARTITION_COLUMN).isin(*years))
+    processed = [r[0] for r in bronze.select(PARTITION_COLUMN).distinct().collect()]
+    keys = silver_keys(table)
     failures = cast_failures(bronze, table)
-    silver = to_silver(bronze, table)
-    duplicates = duplicate_report(silver, silver_keys(table))
-    (
-        deduplicate(silver, silver_keys(table))
-        .write.mode("overwrite")
-        .option("partitionOverwriteMode", "dynamic")
-        .partitionBy(PARTITION_COLUMN)
-        .parquet(str(table_path(lake_root, "silver", table)))
+    split = apply_rules(to_silver(bronze, table), rules_for(table, keys))
+    duplicates = duplicate_report(split.valid, keys)
+    losers = conflict_losers(split.valid, keys).withColumn(MOTIFS, F.array(F.lit(CONFLICT)))
+    silver_path = table_path(lake_root, "silver", table)
+    rejected_path = quarantine_path(lake_root, table)
+    clear_partitions(silver_path, processed)
+    clear_partitions(rejected_path, processed)
+    _write(deduplicate(split.valid, keys), silver_path)
+    _write(split.quarantine.unionByName(losers), rejected_path)
+    counts = dict(split.counts)
+    if duplicates.key_conflicts:
+        counts[CONFLICT] = duplicates.key_conflicts
+    return SilverResult(
+        table,
+        _count(spark, silver_path, processed),
+        failures,
+        duplicates,
+        _count(spark, rejected_path, processed),
+        counts,
     )
-    written = spark.read.parquet(str(table_path(lake_root, "silver", table)))
-    if years is not None:
-        written = written.where(F.col(PARTITION_COLUMN).isin(*years))
-    return SilverResult(table, written.count(), failures, duplicates)

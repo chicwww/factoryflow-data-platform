@@ -144,10 +144,16 @@ def test_missing_source_column_is_reported(spark, tmp_path):
 def test_build_silver_writes_a_partitioned_table_and_reports(spark, tmp_path):
     lake, _ = make_bronze(spark, tmp_path)
     result = build_silver(spark, lake, "caracteristiques")
-    assert result.rows == 3 and result.failures == {"lum": 1, "lat": 1}
+    # La 3e ligne (30 février, 25:10) part en quarantaine : 2 lignes en argent.
+    assert result.rows == 2 and result.failures == {"lum": 1, "lat": 1}
+    assert result.quarantined == 1
+    assert result.rule_counts == {"date_invalide": 1, "heure_illisible": 1}
     assert (lake / "silver" / "caracteristiques" / "annee=2019").is_dir()
     reread = spark.read.parquet(str(lake / "silver" / "caracteristiques"))
-    assert reread.count() == 3
+    assert reread.count() == 2
+    rejected = spark.read.parquet(str(lake / "quarantine" / "caracteristiques")).first()
+    assert rejected["num_acc"] == "201900000003"
+    assert sorted(rejected["_motifs"]) == ["date_invalide", "heure_illisible"]
 
 
 def test_build_silver_for_one_year_leaves_other_years_untouched(spark, tmp_path):
@@ -161,7 +167,7 @@ def test_build_silver_for_one_year_leaves_other_years_untouched(spark, tmp_path)
     counts = {
         r[PARTITION_COLUMN]: r["count"] for r in reread.groupBy(PARTITION_COLUMN).count().collect()
     }
-    assert counts == {2019: 3, 2020: 1}
+    assert counts == {2019: 2, 2020: 1}
 
 
 def test_build_silver_removes_duplicates_and_reports_them(spark, tmp_path):
@@ -172,10 +178,32 @@ def test_build_silver_removes_duplicates_and_reports_them(spark, tmp_path):
     lake, _ = make_bronze(spark, tmp_path, rows=rows)
     result = build_silver(spark, lake, "caracteristiques")
     dup = result.duplicates
-    assert (dup.rows_in, dup.exact_duplicates, dup.key_conflicts, dup.null_keys) == (6, 2, 1, 0)
-    assert result.rows == dup.rows_out == 3
+    assert (dup.rows_in, dup.exact_duplicates, dup.key_conflicts, dup.null_keys) == (5, 2, 1, 0)
+    assert result.rows == dup.rows_out == 2
     reread = spark.read.parquet(str(lake / "silver" / "caracteristiques"))
-    assert reread.select("num_acc").distinct().count() == reread.count() == 3
+    assert reread.select("num_acc").distinct().count() == reread.count() == 2
+
+
+def test_conflict_loser_is_kept_in_quarantine(spark, tmp_path):
+    other = CARAC_ROWS[1].replace('"08:05";"-1"', '"08:05";"3"')
+    lake, _ = make_bronze(spark, tmp_path, rows=[other, CARAC_ROWS[1], other])
+    result = build_silver(spark, lake, "caracteristiques")
+    assert (result.duplicates.exact_duplicates, result.duplicates.key_conflicts) == (1, 1)
+    assert result.rows == 1 and result.quarantined == 1
+    assert result.rule_counts == {"conflit_de_cle": 1}
+    kept = spark.read.parquet(str(lake / "silver" / "caracteristiques")).first()
+    rejected = spark.read.parquet(str(lake / "quarantine" / "caracteristiques")).first()
+    assert rejected["_motifs"] == ["conflit_de_cle"]
+    assert {kept["lum"], rejected["lum"]} == {None, 3}
+
+
+def test_rebuilding_a_year_replaces_its_old_quarantine(spark, tmp_path):
+    lake, _ = make_bronze(spark, tmp_path)
+    assert build_silver(spark, lake, "caracteristiques").quarantined == 1
+    make_bronze(spark, tmp_path, rows=CARAC_ROWS[:2])
+    result = build_silver(spark, lake, "caracteristiques")
+    assert result.quarantined == 0
+    assert not (lake / "quarantine" / "caracteristiques" / "annee=2019").exists()
 
 
 def test_silver_keys_use_silver_names():

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from lakehouse.layers import LAYERS, next_layer, table_path
+from lakehouse.layers import LAYERS, next_layer, quarantine_path, table_path
 
 
 def test_layers_are_in_flow_order():
@@ -30,3 +30,10 @@ def test_next_layer_follows_the_flow_and_stops_after_gold():
     assert next_layer("bronze") == "silver"
     assert next_layer("silver") == "gold"
     assert next_layer("gold") is None
+
+
+def test_quarantine_is_kept_outside_the_layers(tmp_path):
+    assert quarantine_path(tmp_path, "usagers") == tmp_path / "quarantine" / "usagers"
+    assert "quarantine" not in LAYERS
+    with pytest.raises(ValueError):
+        quarantine_path(tmp_path, "../usagers")
