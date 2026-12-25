@@ -3,6 +3,7 @@
 # - schéma des étiquettes eclipse-temurin:<java>-<jre|jdk>-<os> : https://adoptium.net/installation/containers/
 # - PySpark demande Java 17 ou plus : https://spark.apache.org/docs/4.2.0/api/python/getting_started/install.html
 # - pyspark 4.3.0 (30 oct. 2026), Python >= 3.11 : https://pypi.org/project/pyspark/
+# - configuration de Delta Lake avec pip : https://docs.delta.io/quick-start/ (vérifié le 2026-12-25)
 FROM eclipse-temurin:21-jre-noble
 
 # Python d'Ubuntu 24.04 (3.12) dans un environnement virtuel : pip n'écrit pas dans le Python du système.
@@ -29,5 +30,9 @@ COPY . .
 # Utilisateur sans droits d'administration pour exécuter Spark.
 RUN useradd --create-home lakehouse && chown -R lakehouse /app
 USER lakehouse
+
+# Archives Java de Delta Lake téléchargées depuis Maven Central pendant la construction
+# (cache Ivy de l'utilisateur) : au lancement, le conteneur n'a plus besoin du réseau.
+RUN PYTHONPATH=src python scripts/fetch_delta_jars.py
 
 CMD ["python", "scripts/smoke_spark.py"]

@@ -1,7 +1,9 @@
 # Versions vérifiées le 2026-12-15 (voir docs/wiki/2026-12-15-squelette-du-projet.md).
 # PySpark 4.3.0 : dernière version publiée sur PyPI, Spark 4.3.0 annoncé le 2026-10-30.
-# delta-spark arrivera avec la couche argent en Delta (jour 36) : la 4.5.0
-# demande pyspark>=4.1.0,<=4.3.0 et Java 17 ou plus.
 pyspark==4.3.0
+# delta-spark 4.5.0 (vérifié le 2026-12-25) : construit pour Spark 4.1, 4.2 et 4.3,
+# Java 17 ou plus, Scala 2.13 ; métadonnées du paquet : pyspark>=4.1.0,<=4.3.0.
+# notes de version lues sur https://newreleases.io/project/github/delta-io/delta/release/v4.5.0
+delta-spark==4.5.0
 pytest==9.2.0
 ruff==0.9.4

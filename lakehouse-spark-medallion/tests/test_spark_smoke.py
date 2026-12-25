@@ -5,8 +5,9 @@ est absent ou trop ancien : c'est exactement ce qu'un test de fumée doit révé
 """
 
 import pytest
+from delta.tables import DeltaTable
 
-from lakehouse.spark import DEFAULT_CONF, build_session, smoke_check
+from lakehouse.spark import DEFAULT_CONF, DELTA_CONF, build_session, smoke_check
 
 
 @pytest.fixture(scope="module")
@@ -17,8 +18,20 @@ def spark():
 
 
 def test_session_uses_project_settings(spark):
-    for key, value in DEFAULT_CONF.items():
+    for key, value in {**DEFAULT_CONF, **DELTA_CONF}.items():
         assert spark.conf.get(key) == value
+
+
+def test_session_writes_and_versions_a_delta_table(spark, tmp_path):
+    target = str(tmp_path / "delta_probe")
+    spark.range(3).write.format("delta").save(target)
+    spark.range(5).write.format("delta").mode("overwrite").save(target)
+    assert DeltaTable.isDeltaTable(spark, target)
+    assert (tmp_path / "delta_probe" / "_delta_log").is_dir()
+    assert spark.read.format("delta").load(target).count() == 5
+    # Deux écritures, deux versions : l'ancienne reste lisible (time travel, jour 38).
+    assert DeltaTable.forPath(spark, target).history().count() == 2
+    assert spark.read.format("delta").option("versionAsOf", 0).load(target).count() == 3
 
 
 def test_session_runs_the_pinned_spark_version(spark):
