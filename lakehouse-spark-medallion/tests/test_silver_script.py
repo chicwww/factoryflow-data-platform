@@ -37,7 +37,8 @@ def test_script_builds_present_tables_reports_failures_and_fails_on_missing(tmp_
     assert "quarantaine : 1 ligne(s)" in out
     assert "règle occutc_negatif : 1 ligne(s)" in out
     assert list((lake / "silver/vehicules/annee=2019").glob("*.parquet"))
-    assert list((lake / "quarantine/vehicules/annee=2019").glob("*.parquet"))
+    assert (lake / "silver/vehicules/_delta_log").is_dir()
+    assert (lake / "quarantine/vehicules/_delta_log").is_dir()
 
     assert script.main(["--lake", str(lake), "--tables", "vehicules", "usagers"]) == 1
     assert "ÉCHEC  usagers" in capsys.readouterr().err

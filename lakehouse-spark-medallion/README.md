@@ -36,7 +36,7 @@ flowchart LR
 | Couche | Rôle | Format prévu |
 |---|---|---|
 | bronze | copie fidèle de la source, avec date d'ingestion et fichier d'origine | Parquet |
-| argent (`silver`) | schéma typé, nettoyage, dédoublonnage, lignes rejetées en quarantaine | Delta Lake |
+| argent (`silver`) | schéma typé, nettoyage, dédoublonnage, lignes rejetées en quarantaine | Delta Lake (depuis le jour 36) |
 | or (`gold`) | agrégats prêts à l'usage | Delta Lake |
 
 ## Données
@@ -76,7 +76,7 @@ make smoke     # démarre Spark, agrège un petit DataFrame, écrit et relit du 
 make lint      # Ruff
 make download  # télécharge les 28 fichiers BAAC (environ 223 Mo) dans data/raw
 make bronze    # copie data/raw dans data/lake/bronze en Parquet, partitionné par année
-make silver    # bronze typé, nettoyé, contrôlé et dédoublonné dans data/lake/silver, rejets dans data/lake/quarantine (Parquet pour l'instant, Delta au jour 36)
+make silver    # bronze typé, nettoyé, contrôlé et dédoublonné dans data/lake/silver, rejets dans data/lake/quarantine (tables Delta)
 make help      # liste des commandes
 ```
 
@@ -85,6 +85,7 @@ make help      # liste des commandes
 | Outil | Version | Vérifiée le |
 |---|---|---|
 | PySpark | 4.3.0 | 2026-12-15 |
+| delta-spark (Delta Lake) | 4.5.0, archive Java `delta-spark_4.3_2.13` | 2026-12-25 |
 | pytest | 9.2.0 | 2026-12-15 |
 | Ruff | 0.9.4 | 2026-12-15 (même version que FactoryFlow) |
 | Image de base Docker | `eclipse-temurin:21-jre-noble` (Java 21, Ubuntu 24.04) | 2026-12-18 |
@@ -150,6 +151,14 @@ docs/decisions/           ADR (choix des données, puis choix techniques)
 Le benchmark CSV, Parquet et Delta est prévu après les trois couches.
 
 ## Limites
+
+- Delta Lake : le paquet pip ne contient pas les archives Java, Spark les
+  télécharge depuis Maven Central au premier démarrage (puis cache Ivy).
+  Sans accès à Maven Central, aucune session Spark du projet ne démarre :
+  c'est le cas de l'environnement automatisé de développement, où le code
+  Delta n'a été exécuté que par la CI (image Docker, qui télécharge les
+  archives à la construction). Détails :
+  [page du jour 36](docs/wiki/2026-12-25-argent-en-delta.md).
 
 - L'image Docker n'a été construite que dans la CI : l'environnement
   automatisé de développement n'a pas accès à Docker Hub. Taille de l'image

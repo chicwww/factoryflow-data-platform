@@ -18,15 +18,21 @@ gardées telles quelles. `build_silver` applique ensuite les règles de qualité
 (module `quality`, jour 34) : les lignes rejetées et les lignes écartées d'un
 conflit de clé vont dans quarantine/<table> avec leur motif ; les lignes
 correctes sont dédoublonnées sur leur clé métier (module `dedup`, jour 33).
+
+Format (jour 36) : silver/<table> et quarantine/<table> sont des tables Delta
+partitionnées par `annee`. Les années traitées sont remplacées en une seule
+transaction avec l'option `replaceWhere` : une année sans aucune ligne est
+vidée elle aussi, et une écriture interrompue laisse la version précédente
+intacte. Cela remplace la suppression des dossiers par `shutil` du jour 34.
 """
 
 from __future__ import annotations
 
-import shutil
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
+from delta.tables import DeltaTable
 from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as F
 
@@ -204,38 +210,39 @@ def silver_keys(table: str) -> list[str]:
     return [normalize_name(k) for k in TABLE_KEYS[table]]
 
 
-def clear_partitions(path: Path, years: Iterable[object]) -> None:
-    """Supprime les partitions annee=<année> avant leur réécriture.
+def years_predicate(years: Iterable[object]) -> str:
+    """Condition `replaceWhere` des années traitées, par exemple « annee IN (2019, 2020) »."""
+    values = sorted({int(y) for y in years})
+    if not values:
+        raise ValueError("aucune année à remplacer")
+    return f"{PARTITION_COLUMN} IN ({', '.join(str(v) for v in values)})"
 
-    L'écrasement dynamique ne remplace que les partitions qui reçoivent des
-    lignes : une année sans aucune ligne en quarantaine (ou entièrement rejetée)
-    garderait sinon les fichiers d'un ancien traitement. Chemin local seulement.
+
+def write_years(spark: SparkSession, df: DataFrame, path: Path, years: Iterable[object]) -> None:
+    """Remplace dans la table Delta les années `years` par `df`, en une transaction.
+
+    Première écriture : la table est créée, partitionnée par `annee`. Ensuite,
+    `replaceWhere` efface les lignes de ces années et écrit les nouvelles ; une
+    ligne hors de ces années fait échouer l'écriture au lieu de passer en silence.
     """
-    for year in years:
-        shutil.rmtree(path / f"{PARTITION_COLUMN}={year}", ignore_errors=True)
+    writer = df.write.format("delta").mode("overwrite")
+    if DeltaTable.isDeltaTable(spark, str(path)):
+        writer = writer.option("replaceWhere", years_predicate(years))
+    else:
+        writer = writer.partitionBy(PARTITION_COLUMN)
+    writer.save(str(path))
 
 
-def _write(df: DataFrame, path: Path) -> None:
-    (
-        df.write.mode("overwrite")
-        .option("partitionOverwriteMode", "dynamic")
-        .partitionBy(PARTITION_COLUMN)
-        .parquet(str(path))
-    )
-
-
-def _count(spark: SparkSession, path: Path, years: Iterable[object] | None) -> int:
-    if not any(path.rglob("*.parquet")):  # table vide : Spark ne peut pas lire son schéma
-        return 0
-    df = spark.read.parquet(str(path))
-    return (df.where(F.col(PARTITION_COLUMN).isin(*years)) if years is not None else df).count()
+def _count(spark: SparkSession, path: Path, years: Iterable[object]) -> int:
+    df = spark.read.format("delta").load(str(path))
+    return df.where(F.col(PARTITION_COLUMN).isin(*years)).count()
 
 
 def build_silver(
     spark: SparkSession, lake_root: str | Path, table: str, years: Iterable[int] | None = None
 ) -> SilverResult:
     """Lit bronze/<table>, écrit silver/<table> (lignes correctes, dédoublonnées)
-    et quarantine/<table> (lignes rejetées avec `_motifs`), en Parquet partitionné.
+    et quarantine/<table> (lignes rejetées avec `_motifs`), en tables Delta partitionnées.
 
     Avec `years`, seules ces années sont relues et remplacées.
     """
@@ -256,10 +263,8 @@ def build_silver(
         losers = conflict_losers(split.valid, keys).withColumn(MOTIFS, F.array(F.lit(CONFLICT)))
         silver_path = table_path(lake_root, "silver", table)
         rejected_path = quarantine_path(lake_root, table)
-        clear_partitions(silver_path, processed)
-        clear_partitions(rejected_path, processed)
-        _write(deduplicate(split.valid, keys), silver_path)
-        _write(split.quarantine.unionByName(losers), rejected_path)
+        write_years(spark, deduplicate(split.valid, keys), silver_path, processed)
+        write_years(spark, split.quarantine.unionByName(losers), rejected_path, processed)
     finally:
         typed_rows.unpersist()
     counts = dict(split.counts)

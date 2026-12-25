@@ -7,6 +7,7 @@ Les valeurs sont inventées ; seule la forme imite les fichiers BAAC
 from datetime import UTC, date, datetime
 
 import pytest
+from delta.tables import DeltaTable
 from pyspark.sql import functions as F
 from pyspark.sql.types import DateType, DoubleType, IntegerType, StringType
 
@@ -19,6 +20,8 @@ from lakehouse.silver import (
     normalize_name,
     silver_keys,
     to_silver,
+    write_years,
+    years_predicate,
 )
 from lakehouse.source import TABLE_KEYS
 from lakehouse.spark import build_session
@@ -35,6 +38,10 @@ CARAC_ROWS = [
     '"201900000003";"30";"02";"2019";"25:10";"x";"01";"01001";"2";"1";"1";"2";"RN 5";"N/A";"5,0"',
 ]
 RUN_AT = datetime(2026, 12, 21, 20, 0, tzinfo=UTC)
+
+
+def read_delta(spark, path):
+    return spark.read.format("delta").load(str(path))
 
 
 @pytest.fixture(scope="module")
@@ -149,9 +156,9 @@ def test_build_silver_writes_a_partitioned_table_and_reports(spark, tmp_path):
     assert result.quarantined == 1
     assert result.rule_counts == {"date_invalide": 1, "heure_illisible": 1}
     assert (lake / "silver" / "caracteristiques" / "annee=2019").is_dir()
-    reread = spark.read.parquet(str(lake / "silver" / "caracteristiques"))
+    reread = read_delta(spark, lake / "silver" / "caracteristiques")
     assert reread.count() == 2
-    rejected = spark.read.parquet(str(lake / "quarantine" / "caracteristiques")).first()
+    rejected = read_delta(spark, lake / "quarantine" / "caracteristiques").first()
     assert rejected["num_acc"] == "201900000003"
     assert sorted(rejected["_motifs"]) == ["date_invalide", "heure_illisible"]
 
@@ -163,7 +170,7 @@ def test_build_silver_for_one_year_leaves_other_years_untouched(spark, tmp_path)
     make_bronze(spark, tmp_path, rows=[row_2020], year=2020)
     result = build_silver(spark, lake, "caracteristiques", years=[2020])
     assert result.rows == 1 and result.failures == {}
-    reread = spark.read.parquet(str(lake / "silver" / "caracteristiques"))
+    reread = read_delta(spark, lake / "silver" / "caracteristiques")
     counts = {
         r[PARTITION_COLUMN]: r["count"] for r in reread.groupBy(PARTITION_COLUMN).count().collect()
     }
@@ -180,7 +187,7 @@ def test_build_silver_removes_duplicates_and_reports_them(spark, tmp_path):
     dup = result.duplicates
     assert (dup.rows_in, dup.exact_duplicates, dup.key_conflicts, dup.null_keys) == (5, 2, 1, 0)
     assert result.rows == dup.rows_out == 2
-    reread = spark.read.parquet(str(lake / "silver" / "caracteristiques"))
+    reread = read_delta(spark, lake / "silver" / "caracteristiques")
     assert reread.select("num_acc").distinct().count() == reread.count() == 2
 
 
@@ -191,8 +198,8 @@ def test_conflict_loser_is_kept_in_quarantine(spark, tmp_path):
     assert (result.duplicates.exact_duplicates, result.duplicates.key_conflicts) == (1, 1)
     assert result.rows == 1 and result.quarantined == 1
     assert result.rule_counts == {"conflit_de_cle": 1}
-    kept = spark.read.parquet(str(lake / "silver" / "caracteristiques")).first()
-    rejected = spark.read.parquet(str(lake / "quarantine" / "caracteristiques")).first()
+    kept = read_delta(spark, lake / "silver" / "caracteristiques").first()
+    rejected = read_delta(spark, lake / "quarantine" / "caracteristiques").first()
     assert rejected["_motifs"] == ["conflit_de_cle"]
     assert {kept["lum"], rejected["lum"]} == {None, 3}
 
@@ -203,7 +210,39 @@ def test_rebuilding_a_year_replaces_its_old_quarantine(spark, tmp_path):
     make_bronze(spark, tmp_path, rows=CARAC_ROWS[:2])
     result = build_silver(spark, lake, "caracteristiques")
     assert result.quarantined == 0
-    assert not (lake / "quarantine" / "caracteristiques" / "annee=2019").exists()
+    assert read_delta(spark, lake / "quarantine" / "caracteristiques").count() == 0
+    # Le jour 34 supprimait le dossier ; en Delta, l'ancienne version reste lisible.
+    old = spark.read.format("delta").option("versionAsOf", 0)
+    assert old.load(str(lake / "quarantine" / "caracteristiques")).count() == 1
+
+
+def test_build_silver_writes_delta_tables_one_version_per_build(spark, tmp_path):
+    lake, _ = make_bronze(spark, tmp_path)
+    build_silver(spark, lake, "caracteristiques")
+    build_silver(spark, lake, "caracteristiques")
+    silver = str(lake / "silver" / "caracteristiques")
+    assert DeltaTable.isDeltaTable(spark, silver)
+    history = DeltaTable.forPath(spark, silver).history().orderBy("version").collect()
+    assert [h["version"] for h in history] == [0, 1]
+    # Une reconstruction remplace les lignes au lieu de les ajouter.
+    assert read_delta(spark, lake / "silver" / "caracteristiques").count() == 2
+    assert DeltaTable.forPath(spark, silver).detail().first()["partitionColumns"] == ["annee"]
+
+
+def test_years_predicate_lists_each_year_once_in_order():
+    assert years_predicate([2020, 2019, 2020]) == "annee IN (2019, 2020)"
+    with pytest.raises(ValueError, match="aucune année"):
+        years_predicate([])
+
+
+def test_write_years_refuses_rows_outside_the_replaced_years(spark, tmp_path):
+    path = tmp_path / "t"
+    rows = spark.createDataFrame([(1, 2019), (2, 2020)], "id int, annee int")
+    write_years(spark, rows, path, [2019, 2020])
+    with pytest.raises(Exception, match="(?i)replaceWhere|does not conform|match"):
+        write_years(spark, spark.createDataFrame([(3, 2020)], "id int, annee int"), path, [2019])
+    # L'écriture refusée n'a rien changé : toujours les deux lignes de départ.
+    assert sorted(r["id"] for r in read_delta(spark, path).collect()) == [1, 2]
 
 
 def test_silver_keys_use_silver_names():
