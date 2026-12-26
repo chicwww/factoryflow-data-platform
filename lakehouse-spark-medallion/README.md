@@ -76,6 +76,7 @@ make smoke     # démarre Spark, agrège un petit DataFrame, écrit et relit du 
 make lint      # Ruff
 make download  # télécharge les 28 fichiers BAAC (environ 223 Mo) dans data/raw
 make bronze    # copie data/raw dans data/lake/bronze en Parquet, partitionné par année
+make check-hashes  # compare les empreintes gardées en bronze au manifeste (code 1 si écart)
 make silver    # bronze typé, nettoyé, contrôlé et dédoublonné dans data/lake/silver, rejets dans data/lake/quarantine (tables Delta)
 make help      # liste des commandes
 ```
@@ -104,10 +105,13 @@ src/lakehouse/bronze.py   couche bronze : CSV en Parquet, colonnes en texte, tra
 src/lakehouse/silver.py   couche argent : noms en minuscules, types, -1 en NULL, virgule décimale, date et heure
 src/lakehouse/dedup.py    dédoublonnage argent : une ligne par clé, la plus récente, doublons comptés
 src/lakehouse/quality.py  règles de qualité (rejet ou alerte) et séparation des lignes en quarantaine
+src/lakehouse/merge.py    MERGE incrémental en Delta : met à jour ce qui a changé, insère le nouveau, ne supprime rien
+src/lakehouse/hashcheck.py contrôle des empreintes _source_sha1 de bronze contre le manifeste
 scripts/download_baac.py  commande de téléchargement (make download)
 scripts/smoke_spark.py    test de fumée en ligne de commande (make smoke)
 scripts/ingest_bronze.py  ingestion bronze en ligne de commande (make bronze)
 scripts/build_silver.py   construction de la couche argent (make silver)
+scripts/check_bronze_hashes.py  contrôle des empreintes bronze contre le manifeste (make check-hashes)
 Dockerfile                image d'exécution : Java 21 + Python 3 + PySpark épinglé
 sources/                  manifeste des fichiers sources
 tests/                    tests pytest
