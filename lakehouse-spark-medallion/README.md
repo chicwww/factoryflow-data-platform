@@ -4,16 +4,17 @@ Projet de portfolio et d'apprentissage en data engineering : un lakehouse
 en architecture médaillon (bronze, argent, or) construit avec PySpark, sur
 des données ouvertes françaises.
 
-> **Statut (2026-12-23) : squelette, choix des données, téléchargement
+> **Statut (2026-12-27) : squelette, choix des données, téléchargement
 > vérifié, Spark en Docker, couche bronze avec traçabilité, couche argent
 > typée, nettoyée, contrôlée par des règles de qualité (lignes rejetées en
-> quarantaine) et dédoublonnée.** La couche or n'est pas encore écrite. Bronze et argent
+> quarantaine) et dédoublonnée, écrite en Delta Lake avec MERGE incrémental,
+> historique, retour arrière et VACUUM.** La couche or n'est pas encore écrite. Bronze et argent
 > sont testés sur des fichiers synthétiques ; ils n'ont pas encore tourné
 > sur les vrais fichiers BAAC.
 > Le projet vit pour l'instant dans un sous-dossier de
 > [`factoryflow-data-platform`](https://github.com/chicwww/factoryflow-data-platform) : le dépôt dédié
-> `chicwww/lakehouse-spark-medallion` reste **à créer par Francisca**
-> (voir « Extraire ce dossier dans son propre dépôt »).
+> `chicwww/lakehouse-spark-medallion` existe sur GitHub mais n'est pas encore
+> alimenté : **à faire par Francisca** (voir « Extraire ce dossier dans son propre dépôt »).
 
 ## Problème
 
@@ -78,6 +79,7 @@ make download  # télécharge les 28 fichiers BAAC (environ 223 Mo) dans data/ra
 make bronze    # copie data/raw dans data/lake/bronze en Parquet, partitionné par année
 make check-hashes  # compare les empreintes gardées en bronze au manifeste (code 1 si écart)
 make silver    # bronze typé, nettoyé, contrôlé et dédoublonné dans data/lake/silver, rejets dans data/lake/quarantine (tables Delta)
+make history  # historique Delta des tables argent ; make history ARGS="--compare 0 1" ou ARGS=--vacuum (168 h)
 make help      # liste des commandes
 ```
 
@@ -106,11 +108,13 @@ src/lakehouse/silver.py   couche argent : noms en minuscules, types, -1 en NULL,
 src/lakehouse/dedup.py    dédoublonnage argent : une ligne par clé, la plus récente, doublons comptés
 src/lakehouse/quality.py  règles de qualité (rejet ou alerte) et séparation des lignes en quarantaine
 src/lakehouse/merge.py    MERGE incrémental en Delta : met à jour ce qui a changé, insère le nouveau, ne supprime rien
+src/lakehouse/history.py  historique Delta : lecture d'une ancienne version, comparaison, RESTORE, VACUUM à 7 jours minimum
 src/lakehouse/hashcheck.py contrôle des empreintes _source_sha1 de bronze contre le manifeste
 scripts/download_baac.py  commande de téléchargement (make download)
 scripts/smoke_spark.py    test de fumée en ligne de commande (make smoke)
 scripts/ingest_bronze.py  ingestion bronze en ligne de commande (make bronze)
 scripts/build_silver.py   construction de la couche argent (make silver)
+scripts/delta_history.py  historique, comparaison de versions et VACUUM des tables argent (make history)
 scripts/check_bronze_hashes.py  contrôle des empreintes bronze contre le manifeste (make check-hashes)
 Dockerfile                image d'exécution : Java 21 + Python 3 + PySpark épinglé
 sources/                  manifeste des fichiers sources
@@ -155,6 +159,12 @@ docs/decisions/           ADR (choix des données, puis choix techniques)
 Le benchmark CSV, Parquet et Delta est prévu après les trois couches.
 
 ## Limites
+
+- Historique Delta (jour 38) : VACUUM n'est pas lancé automatiquement et
+  refuse moins de 168 heures de rétention ; une version plus ancienne que la
+  rétention ne se relit plus après VACUUM. Le journal est gardé 30 jours par
+  défaut (doc Delta), non testé ici
+  ([page du jour 38](docs/wiki/2026-12-27-historique-et-time-travel.md)).
 
 - Delta Lake : le paquet pip ne contient pas les archives Java, Spark les
   télécharge depuis Maven Central au premier démarrage (puis cache Ivy).
