@@ -18,8 +18,10 @@ Légende : `[x]` fait (date réelle du travail), `[ ]` à faire.
   tâche planifiée n'a jamais rien publié. Ces jours ne sont pas rattrapés
   rétroactivement ; leur contenu est déjà réparti dans les jours suivants.
 - Jour 7 : rattrapé le 27 nov. 2026, en même temps que le jour 8.
-- À partir du jour 26 : `lakehouse-spark-medallion` est développé dans le sous-dossier du même nom de ce dépôt tant que
-  le dépôt dédié n'existe pas (dépôt à créer par Francisca).
+- Jours 26 à 38 : `lakehouse-spark-medallion` a été développé dans le sous-dossier du même nom de ce dépôt ;
+  travail repris dans le dépôt dédié `chicwww/lakehouse-spark-medallion` le 28 déc. 2026, avec son historique
+  et sa CI. À partir du jour 39, tout le travail lakehouse se fait uniquement dans ce dépôt dédié ; le
+  sous-dossier reste en l'état (ni ajout ni suppression sans l'accord de Francisca).
 
 ## Jours 1-25 — finir `factoryflow-data-platform`
 

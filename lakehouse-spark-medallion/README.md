@@ -1,3 +1,10 @@
+> **Le développement continue dans le dépôt dédié
+> [chicwww/lakehouse-spark-medallion](https://github.com/chicwww/lakehouse-spark-medallion)**,
+> qui reprend depuis le 28 déc. 2026 tout le travail des jours 26 à 38, avec
+> son historique et sa CI. Ce sous-dossier est gardé tel qu'il était au
+> jour 38 (27 déc. 2026) ; les nouveautés ne sont publiées que dans le dépôt
+> dédié.
+
 # lakehouse-spark-medallion
 
 Projet de portfolio et d'apprentissage en data engineering : un lakehouse
@@ -11,10 +18,7 @@ des données ouvertes françaises.
 > historique, retour arrière et VACUUM.** La couche or n'est pas encore écrite. Bronze et argent
 > sont testés sur des fichiers synthétiques ; ils n'ont pas encore tourné
 > sur les vrais fichiers BAAC.
-> Le projet vit pour l'instant dans un sous-dossier de
-> [`factoryflow-data-platform`](https://github.com/chicwww/factoryflow-data-platform) : le dépôt dédié
-> `chicwww/lakehouse-spark-medallion` existe sur GitHub mais n'est pas encore
-> alimenté : **à faire par Francisca** (voir « Extraire ce dossier dans son propre dépôt »).
+> Ce sous-dossier n'est plus développé.
 
 ## Problème
 
